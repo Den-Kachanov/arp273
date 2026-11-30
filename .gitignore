@@ -65,3 +65,7 @@ fpga/**/out/
 
 # Node tools for docs generation (installed with npm --prefix tools ci)
 tools/node_modules/
+
+# OpenLane runs (asic/<design>/runs): GDS, DEF, reports; large
+asic/*/runs/
+/runs/

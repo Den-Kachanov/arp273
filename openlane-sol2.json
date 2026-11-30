@@ -1,0 +1,29 @@
+{
+  "DESIGN_NAME": "core_pipe_chip",
+  "VERILOG_FILES": [
+    "dir::rtl/pkg/riscv_pkg.sv",
+    "dir::rtl/common/alu.sv",
+    "dir::rtl/common/branch_unit.sv",
+    "dir::rtl/common/csr.sv",
+    "dir::rtl/common/decoder.sv",
+    "dir::rtl/common/imm_gen.sv",
+    "dir::rtl/common/lsu.sv",
+    "dir::rtl/common/muldiv.sv",
+    "dir::rtl/common/perf_counters.sv",
+    "dir::rtl/common/regfile.sv",
+    "dir::rtl/sol/bpred.sv",
+    "dir::rtl/sol/core_pipe.sv",
+    "dir::asic/core_pipe_chip.sv"
+  ],
+  "VERILOG_DEFINES": [
+    "XLEN=64"
+  ],
+  "CLOCK_PORT": "clk_i",
+  "CLOCK_PERIOD": 25,
+  "FP_SIZING": "relative",
+  "FP_CORE_UTIL": 40,
+  "PL_TARGET_DENSITY_PCT": 50,
+  "DRT_THREADS": 8,
+  "FP_PIN_ORDER_CFG": "dir::asic/sol2-pins.cfg",
+  "SYNTH_HIERARCHY_MODE": "keep"
+}

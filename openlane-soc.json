@@ -1,0 +1,105 @@
+{
+  "DESIGN_NAME": "soc_flat",
+  "VERILOG_FILES": [
+    "dir::rtl/pkg/riscv_pkg.sv",
+    "dir::rtl/soc/amo_unit.sv",
+    "dir::rtl/soc/clint.sv",
+    "dir::rtl/soc/rr_arbiter.sv",
+    "dir::build/asic/soc_flat.sv"
+  ],
+  "VERILOG_DEFINES": [
+    "XLEN=64"
+  ],
+  "SYNTH_PARAMETERS": [
+    "NHARTS=2",
+    "DEBUG=0",
+    "MUL_BITS=4",
+    "BP=0"
+  ],
+  "CLOCK_PORT": "clk_i",
+  "CLOCK_PERIOD": 60,
+  "FP_SIZING": "absolute",
+  "DIE_AREA": [
+    0,
+    0,
+    2500,
+    1050
+  ],
+  "PL_TARGET_DENSITY_PCT": 50,
+  "DRT_THREADS": 16,
+  "MACROS": {
+    "core_pipe_chip": {
+      "gds": [
+        "dir::runs/r5/final/gds/core_pipe_chip.gds"
+      ],
+      "lef": [
+        "dir::runs/r5/final/lef/core_pipe_chip.lef"
+      ],
+      "nl": [
+        "dir::runs/r5/final/nl/core_pipe_chip.nl.v"
+      ],
+      "pnl": [
+        "dir::runs/r5/final/pnl/core_pipe_chip.pnl.v"
+      ],
+      "vh": [
+        "dir::asic/core_pipe_chip_blackbox.v"
+      ],
+      "lib": {
+        "max_ff_n40C_1v95": [
+          "dir::runs/r5/final/lib/max_ff_n40C_1v95/core_pipe_chip__max_ff_n40C_1v95.lib"
+        ],
+        "max_ss_100C_1v60": [
+          "dir::runs/r5/final/lib/max_ss_100C_1v60/core_pipe_chip__max_ss_100C_1v60.lib"
+        ],
+        "max_tt_025C_1v80": [
+          "dir::runs/r5/final/lib/max_tt_025C_1v80/core_pipe_chip__max_tt_025C_1v80.lib"
+        ],
+        "min_ff_n40C_1v95": [
+          "dir::runs/r5/final/lib/min_ff_n40C_1v95/core_pipe_chip__min_ff_n40C_1v95.lib"
+        ],
+        "min_ss_100C_1v60": [
+          "dir::runs/r5/final/lib/min_ss_100C_1v60/core_pipe_chip__min_ss_100C_1v60.lib"
+        ],
+        "min_tt_025C_1v80": [
+          "dir::runs/r5/final/lib/min_tt_025C_1v80/core_pipe_chip__min_tt_025C_1v80.lib"
+        ],
+        "nom_ff_n40C_1v95": [
+          "dir::runs/r5/final/lib/nom_ff_n40C_1v95/core_pipe_chip__nom_ff_n40C_1v95.lib"
+        ],
+        "nom_ss_100C_1v60": [
+          "dir::runs/r5/final/lib/nom_ss_100C_1v60/core_pipe_chip__nom_ss_100C_1v60.lib"
+        ],
+        "nom_tt_025C_1v80": [
+          "dir::runs/r5/final/lib/nom_tt_025C_1v80/core_pipe_chip__nom_tt_025C_1v80.lib"
+        ]
+      },
+      "instances": {
+        "g_hart[0].u_core": {
+          "location": [
+            60,
+            110
+          ],
+          "orientation": "N"
+        },
+        "g_hart[1].u_core": {
+          "location": [
+            1500,
+            110
+          ],
+          "orientation": "N"
+        }
+      }
+    }
+  },
+  "PDN_MACRO_CONNECTIONS": [
+    "g_hart.*0.*u_core vccd1 vssd1 VPWR VGND",
+    "g_hart.*1.*u_core vccd1 vssd1 VPWR VGND"
+  ],
+  "RUN_POST_CTS_RESIZER_TIMING": false,
+  "RUN_POST_GRT_RESIZER_TIMING": false,
+  "GRT_ADJUSTMENT": 0.1,
+  "GRT_OVERFLOW_ITERS": 150,
+  "GRT_ALLOW_CONGESTION": true,
+  "FP_MACRO_HORIZONTAL_HALO": 30,
+  "FP_MACRO_VERTICAL_HALO": 20
+}
