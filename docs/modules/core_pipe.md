@@ -92,7 +92,7 @@ Every test of the core runs in three configurations (`CONFIGS` in `tb/unit/test_
   traps every time (also once learned), and a branch dropped by FENCE.I that must not train the predictor.
 - `make mutate M=core_pipe`: 85 mutants (prediction, A extension and interrupts included), 84 caught, 1 equivalent; every
   mutant runs in the three configurations.
-- `make riscv-tests`: `rv64ui-p`, `rv64um-p`, `rv64ua-p` and `rv64mi-p`, 99 of 99 run (4 not run: `ma_data`, misaligned access traps; `breakpoint`, `pmpaddr`, `instret_overflow`: debug triggers, PMP, writable `mcycle`/`minstret` are not built yet), also with `MEM_STALL=0.3`.
+- `make riscv-tests`: `rv64ui-p`, `rv64um-p`, `rv64ua-p` and `rv64mi-p`, 100 of 100 run (3 not run: `ma_data`, misaligned access traps; `breakpoint`, `pmpaddr`: debug triggers and PMP are not built yet), also with `MEM_STALL=0.3`.
 - `make irq`: `sw/irq/timer.c` (timer and software interrupts, WFI) returns 0 on the core and on Spike.
 - `make regress CORE=pipe` (with `sw/a/atomic.c`: fetch-and-op builtins, compare-and-swap as an LR/SC loop, a spinlock), `make fuzz CORE=pipe`, also with `MEM_STALL=0.3`: match Spike.
 

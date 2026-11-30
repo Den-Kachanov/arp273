@@ -26,8 +26,7 @@ from pathlib import Path
 
 SKIP = {"ma_data": "misaligned data access is not supported (traps)",
         "breakpoint": "no debug triggers (tselect, tdata): the debug module is in the reserve (ADR 019)",
-        "pmpaddr": "no PMP yet (stage 2b, ADR 019)",
-        "instret_overflow": "writes to mcycle and minstret are ignored (ADR 014); to be fixed before RISCOF"}
+        "pmpaddr": "no PMP yet (stage 2b, ADR 019)"}
 ARCH = {"rv64ui": "rv64i_zicsr_zifencei", "rv64um": "rv64im_zicsr_zifencei", "rv64ua": "rv64ia_zicsr_zifencei",
         "rv64mi": "rv64ima_zicsr_zifencei"}
 GCC_OPTS = ["-mabi=lp64", "-static", "-mcmodel=medany", "-fvisibility=hidden", "-nostdlib", "-nostartfiles"]

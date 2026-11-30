@@ -281,6 +281,32 @@ async def test_counters_readable(dut):
 
 
 @cocotb.test()
+async def test_counters_writable(dut):
+    """
+    A write to minstret replaces the count: the instruction that writes is not counted and the next one reads
+    the value written (rv64mi instret_overflow); csrrsi sets bits of it; mcycle counts on from a written value
+    """
+    body = [
+        asm.csrrwi(0, "minstret", 0),
+        asm.csrr(1, "minstret"),               # 0: the write took the place of its own increment
+        asm.NOP, asm.NOP,
+        asm.csrr(2, "minstret"),               # 3
+        asm.lui(6, 0x40000),                   # x6 = 0x4000_0000
+        asm.csrw("mcycle", 6),
+        asm.csrr(3, "mcycle"),                 # 0x4000_0000 or a little more (memory stalls)
+        asm.csrrsi(4, "minstret", 16),         # 7, then minstret = 7 | 16
+        asm.csrr(5, "minstret"),               # 23
+        asm.EBREAK,
+    ]
+    prog, _ = program(body)
+    for kw in ({"stall": 0.0, "extra": 0}, {"stall": 0.4, "extra": 3, "seed": 2}):
+        trace, _, _ = await run_pipe(dut, prog, **kw)
+        r = registers(trace)
+        assert (r[1], r[2], r[4], r[5]) == (0, 3, 7, 23)
+        assert 0x4000_0000 <= r[3] < 0x4000_0000 + 200
+
+
+@cocotb.test()
 async def test_stale_btb_after_fence_i(dut):
     """
     A taken branch is learned, then overwritten with a NOP (store, FENCE.I) and reached again by a

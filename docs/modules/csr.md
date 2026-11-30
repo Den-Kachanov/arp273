@@ -39,7 +39,7 @@ All outputs are combinational from the address and the registers; the registers 
 | 0x342 | `mcause` | Read/write; the exception code |
 | 0x343 | `mtval` | Read/write; the bad address or instruction |
 | 0x344 | `mip` | MSIP, MTIP, MEIP: the registered interrupt lines; writes ignored |
-| 0xB00, 0xB02 | `mcycle`, `minstret` | Read the counters; writes ignored (simplification, ADR 014) |
+| 0xB00, 0xB02 | `mcycle`, `minstret` | The counters; a write replaces that cycle's count, so the next instruction reads the value written ([ADR 024](../adr/024-writable-counters.md)) |
 | 0xC00, 0xC02 | `cycle`, `instret` | Read-only copies |
 | 0xB80, 0xB82, 0xC80, 0xC82 | high halves | XLEN = 32 only |
 | 0xF11–0xF15 | `mvendorid`, `marchid`, `mimpid`, `mhartid`, `mconfigptr` | Read 0, except `mhartid`: the parameter `HART_ID` |

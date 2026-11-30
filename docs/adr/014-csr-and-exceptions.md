@@ -1,3 +1,5 @@
+Update: `mcycle` and `minstret` are writable ([ADR 024](024-writable-counters.md)).
+
 # ADR 014: Machine-mode CSRs and precise exceptions in the pipeline
 
 ## Context

@@ -35,6 +35,14 @@ MUTANTS = [
     ("mie bits shuffled", "12'h304: mie_bits_q <= {new_val[11], new_val[7], new_val[3]};",
      "12'h304: mie_bits_q <= {new_val[7], new_val[11], new_val[3]};"),
     ("instret reads cycles", "12'hB02, 12'hC02: old = instret_i[X-1:0];", "12'hB02, 12'hC02: old = cycle_i[X-1:0];"),
+    ("mcycle write lost", "assign cnt_wr_o[0] = do_write && (addr_i == 12'hB00 || addr_i == 12'hB80);",
+     "assign cnt_wr_o[0] = 1'b0;"),
+    ("minstret write lost", "assign cnt_wr_o[1] = do_write && (addr_i == 12'hB02 || addr_i == 12'hB82);",
+     "assign cnt_wr_o[1] = 1'b0;"),
+    ("counter write without do_write", "assign cnt_wr_o[1] = do_write && (addr_i == 12'hB02 || addr_i == 12'hB82);",
+     "assign cnt_wr_o[1] = access_i && (addr_i == 12'hB02 || addr_i == 12'hB82);"),
+    ("counter written with the old value", "if (X == 64)     cnt_wdata_o = 64'(new_val);",
+     "if (X == 64)     cnt_wdata_o = cnt_cur;"),
     ("misa writable", "12'h301: old = MISA;", "12'h301: old = mscratch_q;"),
 ]
 

@@ -58,7 +58,7 @@ Behaviour the specification leaves to the implementation, and the choice made he
 
 The CSR set, their fields and the write rules are in [modules/csr.md](modules/csr.md). In short:
 `mstatus` (MIE, MPIE; MPP reads M), `misa`, `mie`, `mtvec` (direct mode), `mscratch`, `mepc`, `mcause`,
-`mtval`, `mip` (reads 0), `mcycle`, `minstret` (read-only in this core), `cycle`, `instret`, the ID registers
+`mtval`, `mip` (the interrupt lines, ADR 020), `mcycle`, `minstret` (writable, ADR 024), `cycle`, `instret`, the ID registers
 (read 0, except `mhartid` = `HART_ID`). `misa` shows I, M and A. Any other CSR address is an illegal instruction.
 
 | Exception | `mcause` | `mtval` |
@@ -157,5 +157,4 @@ Planned ([ADR 019](adr/019-soc-architecture.md)): the PLIC (external interrupts 
 Zba, Zbb, Zicbom and Zicboz extensions, user mode and PMP, write-back L1 caches with a coherent L2
 (MSI), the SoC bus, the GPU, the out-of-order cores Spica and Naos (F and D for Naos are to be
 evaluated). In the reserve: the vector unit, supervisor mode and virtual memory (Linux), a debug
-module. Not planned: misaligned access in hardware. A known gap: writes to `mcycle` and `minstret` are
-ignored (ADR 014); the specification makes them writable, and this is fixed before RISCOF.
+module. Not planned: misaligned access in hardware.

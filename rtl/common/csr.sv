@@ -19,8 +19,8 @@
 //   mcause   0x342
 //   mtval    0x343
 //   mip      0x344  MSIP, MTIP, MEIP: the interrupt lines (CLINT, PLIC), registered here; writes ignored
-//   mcycle 0xB00, minstret 0xB02 (and mcycleh/minstreth for XLEN = 32): read the performance
-//   counters; writes are ignored (a simplification, ADR 014)
+//   mcycle 0xB00, minstret 0xB02 (and mcycleh/minstreth for XLEN = 32): the performance counters;
+//   a write goes to perf_counters (cnt_wr_o, cnt_wdata_o) and replaces that cycle's count
 //   cycle 0xC00, instret 0xC02 (and cycleh/instreth): read-only copies
 //   mvendorid 0xF11, marchid 0xF12, mimpid 0xF13, mconfigptr 0xF15: read 0; mhartid 0xF14: HART_ID
 // Anything else (satp, pmp*, medeleg, mideleg, stvec...) does not exist: illegal instruction
@@ -63,7 +63,10 @@ module csr #(
 	output logic [3:0]                 irq_code_o,
 
 	input  logic [63:0]                cycle_i,
-	input  logic [63:0]                instret_i
+	input  logic [63:0]                instret_i,
+	// a write to mcycle (bit 0) or minstret (bit 1) and the new 64-bit value
+	output logic [1:0]                 cnt_wr_o,
+	output logic [63:0]                cnt_wdata_o
 );
 
 	localparam int X = riscv_pkg::XLEN;
@@ -153,6 +156,19 @@ module csr #(
 
 	assign do_write = access_i & write_i & ~illegal_o & ~trap_i;
 
+	// counter writes: with XLEN = 32 the high half (mcycleh, minstreth: addr_i[7]) or the low half changes
+	logic        cnt_hi;
+	logic [63:0] cnt_cur;
+	assign cnt_hi      = (X == 32) && addr_i[7];
+	assign cnt_cur     = addr_i[1] ? instret_i : cycle_i;
+	assign cnt_wr_o[0] = do_write && (addr_i == 12'hB00 || addr_i == 12'hB80);
+	assign cnt_wr_o[1] = do_write && (addr_i == 12'hB02 || addr_i == 12'hB82);
+	always_comb begin
+		if (X == 64)     cnt_wdata_o = 64'(new_val);
+		else if (cnt_hi) cnt_wdata_o = {32'(new_val), cnt_cur[31:0]};
+		else             cnt_wdata_o = {cnt_cur[63:32], 32'(new_val)};
+	end
+
 	always_ff @(posedge clk_i) begin
 		if (!rst_ni) irq_q <= '0;
 		else         irq_q <= irq_i;
@@ -186,7 +202,7 @@ module csr #(
 				12'h341: mepc_q     <= {new_val[X-1:2], 2'b00};
 				12'h342: mcause_q   <= new_val;
 				12'h343: mtval_q    <= new_val;
-				default: begin end           // misa, mip, counters: writes ignored
+				default: begin end           // misa, mip: writes ignored; counters: cnt_wr_o
 			endcase
 		end
 	end

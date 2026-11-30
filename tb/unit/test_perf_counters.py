@@ -14,6 +14,8 @@ async def reset(dut):
     dut.commit_i.value = 0
     dut.stall_i.value = 0
     dut.flush_i.value = 0
+    dut.wr_i.value = 0
+    dut.wdata_i.value = 0
     await RisingEdge(dut.clk_i)
     await RisingEdge(dut.clk_i)
     await FallingEdge(dut.clk_i)
@@ -55,6 +57,39 @@ async def test_reset_clears(dut):
     await RisingEdge(dut.clk_i)
     await FallingEdge(dut.clk_i)
     assert await read(dut) == (0, 0, 0, 0)
+
+
+@cocotb.test()
+async def test_write_replaces_count(dut):
+    """wr_i = {minstret, mcycle}: the written value replaces that cycle's count (no increment on top of it)"""
+    await reset(dut)
+    dut.commit_i.value = 1
+    for _ in range(3):
+        await RisingEdge(dut.clk_i)
+    await FallingEdge(dut.clk_i)
+    big = (1 << 63) | 5
+    dut.wr_i.value = 0b11                     # both, while an instruction commits
+    dut.wdata_i.value = big
+    await RisingEdge(dut.clk_i)
+    await FallingEdge(dut.clk_i)
+    dut.wr_i.value = 0b10                     # minstret only
+    dut.wdata_i.value = 100
+    await RisingEdge(dut.clk_i)
+    await FallingEdge(dut.clk_i)
+    dut.wr_i.value = 0
+    cycles, instret, _, _ = await read(dut)
+    assert (cycles, instret) == (big + 1, 100)
+    await RisingEdge(dut.clk_i)
+    await FallingEdge(dut.clk_i)
+    cycles, instret, _, _ = await read(dut)
+    assert (cycles, instret) == (big + 2, 101)
+    dut.wr_i.value = 0b01                     # mcycle only: minstret keeps counting
+    dut.wdata_i.value = 0
+    await RisingEdge(dut.clk_i)
+    await FallingEdge(dut.clk_i)
+    dut.wr_i.value = 0
+    cycles, instret, _, _ = await read(dut)
+    assert (cycles, instret) == (0, 102)
 
 
 @cocotb.test()

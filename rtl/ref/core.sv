@@ -253,6 +253,8 @@ module core #(
 		.commit_i  (commit_valid_o),
 		.stall_i   (rst_ni & stall),
 		.flush_i   (commit_valid_o & (jal | jalr | (branch & taken))),
+		.wr_i      (2'b00),                // no CSR instructions in the reference core
+		.wdata_i   (64'd0),
 		.cycles_o  (perf_cycles_o),
 		.instret_o (perf_instret_o),
 		.stalls_o  (perf_stalls_o),

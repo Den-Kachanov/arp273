@@ -83,6 +83,8 @@ module core_pipe #(
 
 	// a trap (exception or interrupt) is taken in WB; commit_pc_o shows the instruction it replaces
 	output logic                          trap_o,
+	// a FENCE.I retires in WB in this cycle (one pulse per FENCE.I): the L1I invalidates all its lines
+	output logic                          fence_i_o,
 
 	// commit trace, from WB
 	output logic                          commit_valid_o,
@@ -622,6 +624,8 @@ module core_pipe #(
 	logic [3:0]   irq_code;
 	logic [3:0]   wb_cause;
 	logic [X-1:0] wb_tval;
+	logic [1:0]   cnt_wr;            // a CSR instruction writes mcycle / minstret
+	logic [63:0]  cnt_wdata;
 
 	csr #(.HART_ID(HART_ID)) u_csr (
 		.clk_i     (clk_i),
@@ -645,7 +649,9 @@ module core_pipe #(
 		.irq_take_o    (irq_take),
 		.irq_code_o    (irq_code),
 		.cycle_i   (perf_cycles_o),
-		.instret_i (perf_instret_o)
+		.instret_i (perf_instret_o),
+		.cnt_wr_o    (cnt_wr),
+		.cnt_wdata_o (cnt_wdata)
 	);
 
 	// an interrupt replaces the WB instruction unless that one has sent its memory request (a trapping
@@ -810,6 +816,7 @@ module core_pipe #(
 	// ------------------------------------------------------------------ outputs
 	// an exception is taken in this cycle (commit_pc_o shows the trapping instruction)
 	assign trap_o = wb_exc;
+	assign fence_i_o = wb_advance & wb_fence_i_q;
 
 	// the commit trace exists for verification only (DEBUG = 0: all zero)
 	assign commit_valid_o     = DEBUG & wb_advance;
@@ -830,6 +837,8 @@ module core_pipe #(
 		.commit_i  (wb_advance),
 		.stall_i   (DEBUG & id_valid & ~id_advance & ~redirect),
 		.flush_i   (DEBUG & redirect),
+		.wr_i      (cnt_wr),
+		.wdata_i   (cnt_wdata),
 		.cycles_o  (perf_cycles_o),
 		.instret_o (perf_instret_o),
 		.stalls_o  (perf_stalls_o),
