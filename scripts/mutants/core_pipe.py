@@ -8,6 +8,9 @@ TEST = ["tb/unit/test_pipeline.py", "tb/unit/test_core.py", "tb/unit/test_csr.py
 KEXPR = "(pipe or csr or atomic or irq) and 64"
 
 MUTANTS = [
+    # the L1I's FENCE.I pulse
+    ("fence_i_o also for a flushed FENCE.I", "assign fence_i_o = wb_advance & wb_fence_i_q;", "assign fence_i_o = wb_fence_i_q;"),
+    ("fence_i_o never", "assign fence_i_o = wb_advance & wb_fence_i_q;", "assign fence_i_o = 1'b0;"),
     # forwarding
     ("no forwarding from MEM", "assign mem_fwd_ok      = mem_valid_q & mem_reg_we_q & ~mem_late & (mem_rd_q != 5'd0);",
      "assign mem_fwd_ok      = 1'b0;"),

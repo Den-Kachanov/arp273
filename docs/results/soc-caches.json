@@ -1,0 +1,157 @@
+{
+ "meta": {
+  "date": "2026-11-29",
+  "commit": "4805898 + uncommitted working tree (stage 2 steps 1-3 and plan 4.1)",
+  "what": "cycles of the whole timed part (scripts/bench.py: CoreMark 10 iterations, riscv-tests benchmarks), one Sol 2 hart",
+  "configs": {
+   "pipe_bram": "core_pipe alone, release build, one-cycle BRAM on both ports (the Sol 2 baseline)",
+   "soc_lat0": "soc_top: L1I 16 KiB/4, L1D 16 KiB/4, one L2 bank 256 KiB/8, line memory MEM_LAT=0 (answer the next cycle)",
+   "flat_lat0": "soc_flat (no caches) with one hart, MEM_LAT=0",
+   "soc_lat20": "soc_top, MEM_LAT=20 (20 extra cycles before every line response)",
+   "flat_lat20": "soc_flat, MEM_LAT=20 (20 extra cycles before every instruction and data response)"
+  },
+  "assumption": "MEM_LAT=20 stands for a DRAM-like latency at an FPGA clock; it is a chosen value, not a measured DRAM",
+  "harness": "tb/soc/main.cpp and tb/soc/flat.cpp, debug builds (commit trace for tohost); core_pipe_rel_sim for pipe_bram"
+ },
+ "cycles": {
+  "coremark": {
+   "pipe_bram": 5100060,
+   "soc_lat0": 5129409,
+   "flat_lat0": 5100060,
+   "soc_lat20": 5131689,
+   "flat_lat20": 76955760
+  },
+  "rt-dhrystone": {
+   "pipe_bram": 391018,
+   "soc_lat0": 403246,
+   "flat_lat0": 391018,
+   "soc_lat20": 403746,
+   "flat_lat20": 6552357
+  },
+  "rt-median": {
+   "pipe_bram": 6611,
+   "soc_lat0": 6633,
+   "flat_lat0": 6611,
+   "soc_lat20": 6673,
+   "flat_lat20": 118272
+  },
+  "rt-memcpy": {
+   "pipe_bram": 112026,
+   "soc_lat0": 115558,
+   "flat_lat0": 112026,
+   "soc_lat20": 115597,
+   "flat_lat20": 2016483
+  },
+  "rt-multiply": {
+   "pipe_bram": 33613,
+   "soc_lat0": 33624,
+   "flat_lat0": 33613,
+   "soc_lat20": 33644,
+   "flat_lat20": 634452
+  },
+  "rt-qsort": {
+   "pipe_bram": 172170,
+   "soc_lat0": 177650,
+   "flat_lat0": 172170,
+   "soc_lat20": 177670,
+   "flat_lat20": 3052182
+  },
+  "rt-rsort": {
+   "pipe_bram": 182404,
+   "soc_lat0": 193495,
+   "flat_lat0": 182404,
+   "soc_lat20": 193515,
+   "flat_lat20": 3712275
+  },
+  "rt-towers": {
+   "pipe_bram": 3916,
+   "soc_lat0": 4976,
+   "flat_lat0": 3916,
+   "soc_lat20": 5016,
+   "flat_lat20": 76272
+  },
+  "rt-vvadd": {
+   "pipe_bram": 3013,
+   "soc_lat0": 3034,
+   "flat_lat0": 3013,
+   "soc_lat20": 3074,
+   "flat_lat20": 56952
+  }
+ },
+ "coremark_per_mhz": {
+  "pipe_bram": 1.961,
+  "soc_lat0": 1.95,
+  "flat_lat0": 1.961,
+  "soc_lat20": 1.949,
+  "flat_lat20": 0.13
+ },
+ "counters_soc_lat0": {
+  "coremark": {
+   "cycles": 5160826,
+   "instret": 3311605,
+   "l1i": {
+    "accesses": 4061598,
+    "hits": 4061424,
+    "misses": 174
+   },
+   "l1d": {
+    "accesses": 692677,
+    "hits": 692600,
+    "misses": 77,
+    "writebacks": 0
+   },
+   "l2": {
+    "hits": 1,
+    "misses": 250,
+    "upgrades": 1,
+    "mem_reads": 250,
+    "mem_writes": 0
+   }
+  },
+  "rt-qsort": {
+   "cycles": 332050,
+   "instret": 225945,
+   "l1i": {
+    "accesses": 314546,
+    "hits": 314520,
+    "misses": 26
+   },
+   "l1d": {
+    "accesses": 72804,
+    "hits": 72252,
+    "misses": 552,
+    "writebacks": 35
+   },
+   "l2": {
+    "hits": 283,
+    "misses": 295,
+    "upgrades": 257,
+    "mem_reads": 295,
+    "mem_writes": 0
+   }
+  },
+  "rt-towers": {
+   "cycles": 12180,
+   "instret": 7810,
+   "l1i": {
+    "accesses": 8589,
+    "hits": 8541,
+    "misses": 48
+   },
+   "l1d": {
+    "accesses": 5348,
+    "hits": 5334,
+    "misses": 14,
+    "writebacks": 0
+   },
+   "l2": {
+    "hits": 0,
+    "misses": 62,
+    "upgrades": 0,
+    "mem_reads": 62,
+    "mem_writes": 0
+   }
+  }
+ },
+ "note": "counters are of whole-program runs of the harness (start-up included), the cycles table is the timed part"
+}

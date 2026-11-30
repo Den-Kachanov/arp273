@@ -10,12 +10,12 @@ PKG_SRC := $(sort $(wildcard rtl/pkg/*.sv))
 # the cores (docs/cores/README.md): units shared by the cores, the in-order core Sol, the reference core;
 # scripts/rtl_files.py lists the same folders
 RTL_DIRS := rtl/common rtl/sol rtl/ref
-MOD_SRC := $(shell grep -l '^[[:space:]]*module[[:space:]]' $(sort $(wildcard $(addsuffix /*.sv,$(RTL_DIRS)) rtl/vec/*.sv rtl/gpu/*.sv rtl/soc/*.sv)) 2>/dev/null)
+MOD_SRC := $(shell grep -l '^[[:space:]]*module[[:space:]]' $(sort $(wildcard $(addsuffix /*.sv,$(RTL_DIRS)) rtl/vec/*.sv rtl/gpu/*.sv rtl/soc/*.sv rtl/cache/*.sv)) 2>/dev/null)
 
 XLENS   := 64 32
 VLINT   := verilator --lint-only -Wall
 
-.PHONY: help lint struct unit synth sim compare pipeview regress irq smp fuzz release-check riscv-tests coremark bench energy area schematics schematics-all floorplan docs-img mutate spdx clean
+.PHONY: help lint struct unit synth sim compare pipeview socview regress irq smp fuzz release-check riscv-tests coremark bench energy area schematics schematics-all floorplan docs-img mutate spdx clean
 
 help:
 	@echo "make lint            lint every module for XLEN = 64 and 32"
@@ -29,6 +29,7 @@ help:
 	@echo "make fuzz SEEDS='1 2 3'  random programs (scripts/gen_prog.py) against Spike"
 	@echo "make release-check   the release build of the pipeline (DEBUG = 0) behaves like the debug build"
 	@echo "make pipeview PROG=fib  interactive cycle-by-cycle view of the pipeline: build/pipeview/<PROG>.html"
+	@echo "make socview PROG=counter  the viewer for the SoC (sw/smp programs): every hart, arbiters, atomics, CLINT"
 	@echo "make smp             programs for several harts (sw/smp) on the SoC (NHARTS=2) and on Spike"
 	@echo "make irq             programs with interrupts (sw/irq) on the pipelined core and on Spike: exit code 0"
 	@echo "make riscv-tests     riscv-tests rv64ui-p, rv64um-p, rv64ua-p, rv64mi-p on the pipelined core (git submodule third_party/riscv-tests)"
@@ -47,10 +48,8 @@ help:
 lint:
 	@if [ -z "$(MOD_SRC)" ]; then echo "lint: no modules yet, checking the package only"; fi
 	@for x in $(XLENS); do \
-	  for f in $(PKG_SRC); do \
-	    echo "== lint XLEN=$$x $$f"; \
-	    $(VLINT) -Wno-UNUSEDPARAM -DXLEN=$$x $$f || exit 1; \
-	  done; \
+	  echo "== lint XLEN=$$x packages"; \
+	  $(VLINT) -Wno-UNUSEDPARAM -DXLEN=$$x $(PKG_SRC) || exit 1; \
 	  for f in $(MOD_SRC); do \
 	    top=$$(basename $$f .sv); \
 	    echo "== lint XLEN=$$x $$top"; \
@@ -68,6 +67,25 @@ struct:
 	  yosys -q -p "read_verilog -sv -DXLEN=$$x $(PKG_SRC) $(CORE_SRC); hierarchy -check -top $$top; proc; flatten; \
 	    check -assert; select -assert-none t:\$$dlatch t:\$$adlatch t:\$$sr t:\$$dffsr t:\$$adff t:\$$aldff t:\$$adffe t:\$$dffsre" || exit 1; \
 	done; done
+	@for x in $(XLENS); do \
+	  echo "== struct XLEN=$$x l1i (4 sets x 4 ways)"; \
+	  yosys -q -p "read_verilog -sv -DXLEN=$$x -DSYNTHESIS $(PKG_SRC) $(SOC_SRC); chparam -set WAYS 4 -set BYTES 1024 l1i; hierarchy -check -top l1i; proc; flatten; \
+	    check -assert; select -assert-none t:\$$dlatch t:\$$adlatch t:\$$sr t:\$$dffsr t:\$$adff t:\$$aldff t:\$$adffe t:\$$dffsre" || exit 1; \
+	  echo "== struct XLEN=$$x l1d (4 sets x 4 ways)"; \
+	  yosys -q -p "read_verilog -sv -DXLEN=$$x $(PKG_SRC) $(SOC_SRC); chparam -set WAYS 4 -set BYTES 1024 l1d; hierarchy -check -top l1d; proc; flatten; \
+	    check -assert; select -assert-none t:\$$dlatch t:\$$adlatch t:\$$sr t:\$$dffsr t:\$$adff t:\$$aldff t:\$$adffe t:\$$dffsre" || exit 1; \
+	  echo "== struct XLEN=$$x l2_bank (2 sets x 4 ways)"; \
+	  yosys -q -p "read_verilog -sv -DXLEN=$$x $(PKG_SRC) $(SOC_SRC); chparam -set WAYS 4 -set BYTES 512 l2_bank; hierarchy -check -top l2_bank; proc; flatten; \
+	    check -assert; select -assert-none t:\$$dlatch t:\$$adlatch t:\$$sr t:\$$dffsr t:\$$adff t:\$$aldff t:\$$adffe t:\$$dffsre" || exit 1; \
+	done
+	@for x in $(XLENS); do \
+	  echo "== struct XLEN=$$x soc_flat"; \
+	  yosys -q -p "read_verilog -sv -DXLEN=$$x -DSYNTHESIS $(PKG_SRC) $(CORE_SRC) $(SOC_SRC); hierarchy -check -top soc_flat; proc; flatten; \
+	    check -assert; select -assert-none t:\$$dlatch t:\$$adlatch t:\$$sr t:\$$dffsr t:\$$adff t:\$$aldff t:\$$adffe t:\$$dffsre" || exit 1; \
+	  echo "== struct XLEN=$$x soc_top (small caches)"; \
+	  yosys -q -p "read_verilog -sv -DXLEN=$$x -DSYNTHESIS $(PKG_SRC) $(CORE_SRC) $(SOC_SRC); chparam -set L1I_BYTES 1024 -set L1D_BYTES 1024 -set L2_BYTES 2048 -set L2_WAYS 4 soc_top; hierarchy -check -top soc_top; proc; flatten; \
+	    check -assert; select -assert-none t:\$$dlatch t:\$$adlatch t:\$$sr t:\$$dffsr t:\$$adff t:\$$aldff t:\$$adffe t:\$$dffsre" || exit 1; \
+	done
 	@echo "struct: OK"
 
 unit:
@@ -75,11 +93,20 @@ unit:
 	  $(PYTEST) -v $(if $(T),tb/unit/test_$(T).py,tb/unit); \
 	else echo "unit: no tests in tb/unit yet"; fi
 
+# the caches are synthesised with small sizes (as in struct): generic synth turns their arrays into flip-flops,
+# and the default 256 KiB L2 needs more memory than a CI runner has. This checks that they synthesise; their
+# area at real sizes needs SRAM macros (an ASIC flow) or BRAM (an FPGA flow)
 synth:
 	@for f in $(MOD_SRC); do \
 	  top=$$(basename $$f .sv); \
-	  echo "== synth $$top"; \
-	  yosys -q -p "read_verilog -sv -DXLEN=64 $(PKG_SRC) $(MOD_SRC); synth -top $$top; stat" || exit 1; \
+	  case $$top in \
+	    l1d|l1i) par="chparam -set BYTES 1024 $$top;" ;; \
+	    l2_bank) par="chparam -set BYTES 2048 -set WAYS 4 $$top;" ;; \
+	    soc_top) par="chparam -set L1I_BYTES 1024 -set L1D_BYTES 1024 -set L2_BYTES 2048 -set L2_WAYS 4 $$top;" ;; \
+	    *) par="" ;; \
+	  esac; \
+	  echo "== synth $$top$${par:+ (small caches)}"; \
+	  yosys -q -p "read_verilog -sv -DXLEN=64 $(PKG_SRC) $(MOD_SRC); $$par synth -top $$top; stat" || exit 1; \
 	done
 
 # Software and simulation (RV64I: one ELF runs on Spike and on the core)
@@ -91,7 +118,7 @@ SPIKE    := spike
 PROGS    := $(basename $(notdir $(wildcard sw/*.c)))
 # programs with atomics (A extension, ADR 019): only the pipelined core runs them
 PROGS_A  := $(basename $(notdir $(wildcard sw/a/*.c)))
-PROGS_CORE = $(PROGS) $(if $(filter pipe,$(CORE)),$(PROGS_A))
+PROGS_CORE = $(PROGS) $(if $(filter pipe soc,$(CORE)),$(PROGS_A))
 # self-checking programs with interrupts (ADR 019): timing-dependent, so exit codes are checked, not logs
 PROGS_IRQ := $(basename $(notdir $(wildcard sw/irq/*.c)))
 CORE_SRC := $(sort $(wildcard $(addsuffix /*.sv,$(RTL_DIRS))))
@@ -153,12 +180,14 @@ REL_SIM  := $(BUILD)/core_pipe_rel$(PTAG)_sim
 CORE ?= single
 ifeq ($(CORE),pipe)
 SIM_BIN := $(PIPE_SIM)
+else ifeq ($(CORE),soc)
+SIM_BIN := $(BUILD)/soc_n1$(PTAG)_sim
 else ifeq ($(CORE),pipe-release)
 SIM_BIN := $(REL_SIM)
 else
 SIM_BIN := $(BUILD)/core_sim
 endif
-export MEM_STALL MEM_SEED X_SEED END_ON_STORE
+export MEM_STALL MEM_SEED MEM_LAT X_SEED END_ON_STORE
 
 VERILATOR_SIM = verilator --cc --exe --build -j 4 -O2 -Wno-fatal -DXLEN=64 --prefix Vtop \
   --x-assign unique --x-initial unique
@@ -188,15 +217,40 @@ pipeview: $(TRACE_SIM) $(BUILD)/$(PROG).bin
 	$(PYTHON) scripts/pipeview.py --sim $(TRACE_SIM) --elf $(BUILD)/$(PROG).elf --cycles $(PIPEVIEW_CYCLES) \
 	  $(if $(PARAMS),--params "$(PARAMS)") --out $(BUILD)/pipeview/$(PROG).html
 
-# the SoC (rtl/soc/soc_top.sv, ADR 019): NHARTS cores on one memory, with the CLINT and the atomics unit
+# the SoCs: rtl/soc/soc_flat.sv (ADR 021, no caches: the reference) with tb/soc/flat.cpp, and rtl/soc/soc_top.sv
+# (ADR 022: L1I, L1D, crossbar, L2 bank) with tb/soc/main.cpp. SOC=flat (default for smp and socview) or
+# SOC=cached picks the one `make smp` and `make socview` run; CORE=soc runs the cached SoC with one hart for
+# sim, compare, regress, fuzz, riscv-tests and coremark
 NHARTS  ?= 2
-SOC_SIM := $(BUILD)/soc_n$(NHARTS)$(PTAG)_sim
-SOC_SRC := $(sort $(wildcard rtl/soc/*.sv))
-$(SOC_SIM): $(PKG_SRC) $(CORE_SRC) $(SOC_SRC) tb/soc/main.cpp
+SOC     ?= flat
+SOC_SRC := $(sort $(wildcard rtl/soc/*.sv rtl/cache/*.sv))
+SOC_HDR := tb/soc/harness.h
+FLAT_SIM  := $(BUILD)/soc_flat_n$(NHARTS)$(PTAG)_sim
+CACHE_SIM := $(BUILD)/soc_n$(NHARTS)$(PTAG)_sim
+SOC1_SIM  := $(BUILD)/soc_n1$(PTAG)_sim
+SOC_SIM   := $(if $(filter cached,$(SOC)),$(CACHE_SIM),$(FLAT_SIM))
+$(FLAT_SIM): $(PKG_SRC) $(CORE_SRC) $(SOC_SRC) tb/soc/flat.cpp $(SOC_HDR)
 	@mkdir -p $(BUILD)
-	$(VERILATOR_SIM) --top-module soc_top -GNHARTS=$(NHARTS) $(GPARAMS) -CFLAGS -DNHARTS=$(NHARTS) \
-	  --Mdir $(BUILD)/obj_soc_n$(NHARTS)$(PTAG) -o soc_sim $(PKG_SRC) $(CORE_SRC) $(SOC_SRC) tb/soc/main.cpp
-	cp $(BUILD)/obj_soc_n$(NHARTS)$(PTAG)/soc_sim $@
+	$(VERILATOR_SIM) --top-module soc_flat -GNHARTS=$(NHARTS) $(GPARAMS) -CFLAGS -DNHARTS=$(NHARTS) \
+	  --Mdir $(BUILD)/obj_soc_flat_n$(NHARTS)$(PTAG) -o soc_flat_sim $(PKG_SRC) $(CORE_SRC) $(SOC_SRC) tb/soc/flat.cpp
+	cp $(BUILD)/obj_soc_flat_n$(NHARTS)$(PTAG)/soc_flat_sim $@
+$(BUILD)/soc_n%$(PTAG)_sim: $(PKG_SRC) $(CORE_SRC) $(SOC_SRC) tb/soc/main.cpp $(SOC_HDR)
+	@mkdir -p $(BUILD)
+	$(VERILATOR_SIM) --top-module soc_top -GNHARTS=$* $(GPARAMS) -CFLAGS -DNHARTS=$* \
+	  --Mdir $(BUILD)/obj_soc_n$*$(PTAG) -o soc_sim $(PKG_SRC) $(CORE_SRC) $(SOC_SRC) tb/soc/main.cpp
+	cp $(BUILD)/obj_soc_n$*$(PTAG)/soc_sim $@
+
+SOC_TRACE_SIM := $(BUILD)/soc_flat_trace_n$(NHARTS)$(PTAG)_sim
+$(SOC_TRACE_SIM): $(PKG_SRC) $(CORE_SRC) $(SOC_SRC) tb/soc/flat.cpp $(SOC_HDR)
+	@mkdir -p $(BUILD)
+	$(VERILATOR_SIM) --trace --top-module soc_flat -GNHARTS=$(NHARTS) $(GPARAMS) -CFLAGS -DNHARTS=$(NHARTS) \
+	  --Mdir $(BUILD)/obj_soc_flat_trace_n$(NHARTS)$(PTAG) -o soc_flat_trace_sim $(PKG_SRC) $(CORE_SRC) $(SOC_SRC) tb/soc/flat.cpp
+	cp $(BUILD)/obj_soc_flat_trace_n$(NHARTS)$(PTAG)/soc_flat_trace_sim $@
+
+# the same viewer for the SoC: every hart's pipeline, the arbiters, the atomics unit, the CLINT
+socview: $(SOC_TRACE_SIM) $(BUILD)/$(PROG).bin
+	$(PYTHON) scripts/pipeview.py --soc $(NHARTS) --sim $(SOC_TRACE_SIM) --elf $(BUILD)/$(PROG).elf \
+	  --cycles $(PIPEVIEW_CYCLES) $(if $(PARAMS),--params "$(PARAMS)") --out $(BUILD)/pipeview/$(PROG)-soc.html
 
 # programs for several harts (sw/smp, crt0 with -DSMP): on the SoC and on spike -p<NHARTS>, both must
 # exit with 0; programs whose harts do not race (sw/smp/*.c with "race-free" in the first lines) are
@@ -237,7 +291,7 @@ release-check: $(PIPE_SIM) $(REL_SIM)
 	  else echo "  DIFFERENT $$p"; echo "    debug:   $$d"; echo "    release: $$r"; exit 1; fi; \
 	done; echo "release-check: OK"
 
-ifneq ($(filter sim compare pipeview,$(MAKECMDGOALS)),)
+ifneq ($(filter sim compare pipeview socview,$(MAKECMDGOALS)),)
 ifeq ($(PROG),)
 $(error set PROG=<name from sw/>, for example: make compare PROG=fib)
 endif
@@ -284,8 +338,9 @@ fuzz:
 # exceptions itself (TRAP_STOP=0 in the script). MEM_STALL works here too
 RISCV_TESTS ?= third_party/riscv-tests
 RT_SUITES   ?= rv64ui rv64um rv64ua rv64mi
-riscv-tests: $(PIPE_SIM)
-	$(PYTHON) scripts/riscv_tests.py --sim $(PIPE_SIM) --src $(RISCV_TESTS) --cross $(CROSS) \
+RT_SIM := $(if $(filter soc,$(CORE)),$(BUILD)/soc_n1$(PTAG)_sim,$(PIPE_SIM))
+riscv-tests: $(RT_SIM)
+	$(PYTHON) scripts/riscv_tests.py --sim $(RT_SIM) --src $(RISCV_TESTS) --cross $(CROSS) \
 	  --suites $(RT_SUITES) --out $(BUILD)/riscv-tests
 
 # CoreMark (git submodule): its benchmark sources with our port in sw/coremark; one tick = one cycle.
@@ -297,7 +352,7 @@ CM_ITER   ?= 10
 CM_CFLAGS := $(CFLAGS) -nostdinc -isystem $(shell $(CC) -print-file-name=include) -isystem sw/lib/include
 CM_SRC    := $(addprefix $(COREMARK)/,core_list_join.c core_main.c core_matrix.c core_state.c core_util.c) \
              sw/coremark/core_portme.c sw/lib/printf.c
-CORE_SIM  ?= $(REL_SIM)
+CORE_SIM  ?= $(if $(filter soc,$(CORE)),$(BUILD)/soc_n1$(PTAG)_sim,$(REL_SIM))
 
 $(BUILD)/coremark.elf: $(CM_SRC) sw/coremark/core_portme.h sw/lib/libc.c sw/crt0.S sw/link.ld
 	@mkdir -p $(BUILD)
@@ -348,7 +403,7 @@ schematics-all:
 	$(PYTHON) scripts/schematic.py --all $(if $(J),-j $(J)) $(if $(XLEN),--xlen $(XLEN))
 
 floorplan:
-	$(PYTHON) scripts/floorplan.py --top $(or $(TOP),core_pipe) $(if $(J),-j $(J)) $(if $(XLEN),--xlen $(XLEN))
+	$(PYTHON) scripts/floorplan.py --top $(or $(TOP),core_pipe) $(if $(J),-j $(J)) $(if $(XLEN),--xlen $(XLEN)) $(if $(NEST),--nest)
 
 # Three simple generated diagrams that are committed and shown on GitHub (docs/diagrams.md); the dense
 # ones (block diagrams, gate-level, netlist graphs) stay local: make schematics-all.
@@ -361,9 +416,11 @@ docs-img:
 	$(PYTHON) scripts/schematic.py core_pipe --level map --out $(DOCS_TMP)
 	$(PYTHON) scripts/schematic.py branch_unit --level rtl --out $(DOCS_TMP)
 	$(PYTHON) scripts/floorplan.py --top core_pipe --out $(DOCS_TMP)/floorplan
+	$(PYTHON) scripts/floorplan.py --top soc_flat --nest --out $(DOCS_TMP)/floorplan
 	@rm -rf $(DOCS_GEN)
 	@mkdir -p $(DOCS_GEN)
 	cp $(DOCS_TMP)/floorplan/core_pipe_xlen64.svg     $(DOCS_GEN)/core_pipe_floorplan.svg
+	cp $(DOCS_TMP)/floorplan/soc_flat_xlen64_nested.svg $(DOCS_GEN)/soc_floorplan.svg
 	cp $(DOCS_TMP)/map/core_pipe_xlen64.svg           $(DOCS_GEN)/core_pipe_gate_map.svg
 	cp $(DOCS_TMP)/rtl/branch_unit_xlen64.svg         $(DOCS_GEN)/branch_unit_rtl.svg
 	@ls -l $(DOCS_GEN)

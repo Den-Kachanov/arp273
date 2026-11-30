@@ -1,0 +1,146 @@
+{
+ "meta": {
+  "date": "2026-11-30",
+  "commit": "4805898 + uncommitted working tree (plan 4.1, ADR 024, ADR 025)",
+  "what": "cycles of the measured part (scripts/bench.py, 29 benchmarks: CoreMark 10 iterations, riscv-tests benchmarks, Embench-IoT 1.0 with soft-float), soc_top with one Sol 2 hart, before and after the L1D store buffer (ADR 025)",
+  "config": "soc_top: L1I 16 KiB/4, L1D 16 KiB/4, one L2 bank 256 KiB/8, MEM_LAT=0; debug build (build/soc_n1_sim)",
+  "gcc": "riscv64-elf-gcc (Arch Linux Repositories) 16.2.0",
+  "cflags": "-march=rv64im_zicsr -mabi=lp64 -mcmodel=medany -O2 -ffreestanding -nostdlib -nostartfiles -fno-common",
+  "note": "the 'after' run used a variant that shifted the buffered word into its lane; the final RTL repeats the word over the line and lets the byte enables pick the lane, which changes no cycle (both pass the same tests)"
+ },
+ "cycles": {
+  "coremark": {
+   "before": 5129409,
+   "after": 5101172
+  },
+  "rt-dhrystone": {
+   "before": 403246,
+   "after": 391258
+  },
+  "rt-median": {
+   "before": 6633,
+   "after": 6632
+  },
+  "rt-memcpy": {
+   "before": 115558,
+   "after": 116061
+  },
+  "rt-multiply": {
+   "before": 33624,
+   "after": 33624
+  },
+  "rt-qsort": {
+   "before": 177650,
+   "after": 172647
+  },
+  "rt-rsort": {
+   "before": 193495,
+   "after": 187484
+  },
+  "rt-towers": {
+   "before": 4976,
+   "after": 3937
+  },
+  "rt-vvadd": {
+   "before": 3034,
+   "after": 3034
+  },
+  "rt-spmv": {
+   "before": 623223,
+   "after": 620935
+  },
+  "eb-aha-mont64": {
+   "before": 2648083,
+   "after": 2647234
+  },
+  "eb-crc32": {
+   "before": 6791731,
+   "after": 6791726
+  },
+  "eb-edn": {
+   "before": 9416533,
+   "after": 9391205
+  },
+  "eb-huffbench": {
+   "before": 3616143,
+   "after": 3610120
+  },
+  "eb-matmult-int": {
+   "before": 9189343,
+   "after": 9189350
+  },
+  "eb-nettle-aes": {
+   "before": 5085041,
+   "after": 5046662
+  },
+  "eb-nettle-sha256": {
+   "before": 4549611,
+   "after": 4496884
+  },
+  "eb-nsichneu": {
+   "before": 5061909,
+   "after": 5061909
+  },
+  "eb-picojpeg": {
+   "before": 5363882,
+   "after": 5154509
+  },
+  "eb-qrduino": {
+   "before": 4281531,
+   "after": 4280940
+  },
+  "eb-sglib-combined": {
+   "before": 3608693,
+   "after": 3508284
+  },
+  "eb-slre": {
+   "before": 3414904,
+   "after": 3204360
+  },
+  "eb-cubic": {
+   "before": 6902819,
+   "after": 6842688
+  },
+  "eb-minver": {
+   "before": 5807061,
+   "after": 5778744
+  },
+  "eb-nbody": {
+   "before": 3609445,
+   "after": 3587625
+  },
+  "eb-st": {
+   "before": 4712105,
+   "after": 4668126
+  },
+  "eb-statemate": {
+   "before": 2447196,
+   "after": 2435411
+  },
+  "eb-ud": {
+   "before": 9816958,
+   "after": 9768172
+  },
+  "eb-wikisort": {
+   "before": 2535904,
+   "after": 2493474
+  }
+ },
+ "coremark_per_mhz": {
+  "before": 1.95,
+  "after": 1.96
+ },
+ "geomean_ratio_after_over_before": 0.9815,
+ "area_l1d_16k_srams_as_black_boxes": {
+  "tool": "Yosys 0.66, synth; abc -lut 6; one run (ABC moves numbers by a few percent between runs)",
+  "before": {
+   "lut6": 5573,
+   "ff": 2668
+  },
+  "after": {
+   "lut6": 5495,
+   "ff": 2755
+  }
+ },
+ "energy": "not measured: make energy covers the core only; with the change a store reads the tag sram alone (before: tags and all four data ways), energy comes with step 5"
+}

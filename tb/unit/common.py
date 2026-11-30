@@ -66,14 +66,15 @@ def edge_values(width: int | None = None) -> list[int]:
 
 def _find_source(top: str) -> Path:
     """
-    Find rtl/**/<top>.sv
+    Find rtl/**/<top>.sv, then tb/rtl/**/<top>.sv (test-only tops, such as wrappers of a package)
 
     Dependencies: REPO
     """
-    found = sorted((REPO / "rtl").glob(f"**/{top}.sv"))
-    if not found:
-        raise FileNotFoundError(f"rtl/**/{top}.sv not found")
-    return found[0]
+    for root in (REPO / "rtl", REPO / "tb" / "rtl"):
+        found = sorted(root.glob(f"**/{top}.sv"))
+        if found:
+            return found[0]
+    raise FileNotFoundError(f"rtl/**/{top}.sv and tb/rtl/**/{top}.sv not found")
 
 
 def source(module: str) -> Path:

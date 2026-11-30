@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" width="900" height="470" font-family="DejaVu Sans, sans-serif" font-size="12">
+<rect width="900" height="470" fill="#ffffff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#444"/></marker></defs>
+<text x="450" y="24" text-anchor="middle" font-size="16" font-weight="bold" fill="#222">l2_bank: the home node of its lines</text>
+
+<!-- channels on the left -->
+<g font-weight="bold">
+<line x1="20" y1="80" x2="138" y2="80" stroke="#2f63c9" stroke-width="2.5" marker-end="url(#a)"/><text x="24" y="72" fill="#2f63c9">REQ in</text>
+<line x1="138" y1="170" x2="20" y2="170" stroke="#c8721e" stroke-width="2.5" marker-end="url(#a)"/><text x="24" y="162" fill="#c8721e">SNP out</text>
+<line x1="20" y1="260" x2="138" y2="260" stroke="#23896a" stroke-width="2.5" marker-end="url(#a)"/><text x="24" y="252" fill="#23896a">RSP in</text>
+<line x1="138" y1="350" x2="20" y2="350" stroke="#7d4fc0" stroke-width="2.5" marker-end="url(#a)"/><text x="24" y="342" fill="#7d4fc0">GNT out</text>
+</g>
+<text x="24" y="98" font-size="10" fill="#555">waits while</text>
+<text x="24" y="110" font-size="10" fill="#555">its line is busy</text>
+<text x="24" y="278" font-size="10" fill="#555">always accepted</text>
+<text x="24" y="368" font-size="10" fill="#555">one register</text>
+
+<!-- controller -->
+<rect x="140" y="50" width="250" height="330" rx="8" fill="#e8f4f1" stroke="#237f7a" stroke-width="1.5"/>
+<text x="265" y="72" text-anchor="middle" font-weight="bold">controller: one action a cycle</text>
+<g font-size="11">
+<text x="152" y="98">1 fill: write a line from memory</text>
+<text x="152" y="118">2 DIR: which snoops a request needs</text>
+<text x="152" y="138">3 EXEC: data op, directory, grant</text>
+<text x="152" y="158">4 start a victim write-back</text>
+<text x="152" y="178">5 start a memory read</text>
+<text x="152" y="198">6 take a new request</text>
+</g>
+<rect x="152" y="220" width="226" height="64" rx="4" fill="#fff" stroke="#777"/>
+<text x="265" y="240" text-anchor="middle" font-weight="bold" font-size="11">snoop sender</text>
+<text x="265" y="258" text-anchor="middle" font-size="10" fill="#555">one SNP a cycle from the send</text>
+<text x="265" y="272" text-anchor="middle" font-size="10" fill="#555">vector of the waiting entry</text>
+<rect x="152" y="296" width="226" height="70" rx="4" fill="#fff" stroke="#777"/>
+<text x="265" y="316" text-anchor="middle" font-weight="bold" font-size="11">Atomic ALU, reservations</text>
+<text x="265" y="334" text-anchor="middle" font-size="10" fill="#555">AMO .W/.D read-modify-write;</text>
+<text x="265" y="348" text-anchor="middle" font-size="10" fill="#555">LR/SC: one line per agent</text>
+
+<!-- transaction table -->
+<rect x="420" y="50" width="220" height="150" rx="8" fill="#fbf4e8" stroke="#c9801f" stroke-width="1.5"/>
+<text x="530" y="72" text-anchor="middle" font-weight="bold">transaction table (TT)</text>
+<g font-size="10.5">
+<text x="430" y="94">one entry per line in flight:</text>
+<text x="430" y="112">phase VSNP → WB → WBW →</text>
+<text x="430" y="128">FILL → FILLW → DIR → SNP → EXEC</text>
+<text x="430" y="146">request (op, src, offset, strb, data)</text>
+<text x="430" y="162">set and way; victim line</text>
+<text x="430" y="178">send / wait vectors (NAGENTS)</text>
+</g>
+
+<!-- tags and directory -->
+<rect x="420" y="220" width="220" height="160" rx="8" fill="#eaf1fb" stroke="#12305e" stroke-width="1.5"/>
+<text x="530" y="242" text-anchor="middle" font-weight="bold">tags and directory</text>
+<g font-size="10.5">
+<text x="430" y="264">per line: valid, dirty, tag</text>
+<text x="430" y="282">state I / S / M</text>
+<text x="430" y="300">sharers[NAGENTS], owner</text>
+<text x="430" y="318">tree pseudo-LRU per set</text>
+<text x="430" y="336">inclusive of every L1D:</text>
+<text x="430" y="352">a held victim is recalled or</text>
+<text x="430" y="368">invalidated first</text>
+</g>
+
+<!-- data sram and memory -->
+<rect x="670" y="50" width="210" height="150" rx="8" fill="#f1f3f6" stroke="#777" stroke-width="1.5"/>
+<text x="775" y="72" text-anchor="middle" font-weight="bold">data: sram</text>
+<text x="775" y="94" text-anchor="middle" font-size="10.5">one 64 B line per entry</text>
+<text x="775" y="112" text-anchor="middle" font-size="10.5">SETS × WAYS entries</text>
+<text x="775" y="138" text-anchor="middle" font-size="10" fill="#555">RSP dirty data written at once;</text>
+<text x="775" y="152" text-anchor="middle" font-size="10" fill="#555">the controller waits that cycle</text>
+<rect x="670" y="220" width="210" height="100" rx="8" fill="#fff6dc" stroke="#777" stroke-width="1.5"/>
+<text x="775" y="242" text-anchor="middle" font-weight="bold">memory port</text>
+<text x="775" y="262" text-anchor="middle" font-size="10.5">mem_req_*: one line per request</text>
+<text x="775" y="280" text-anchor="middle" font-size="10.5">read (fill) or write (victim)</text>
+<text x="775" y="298" text-anchor="middle" font-size="10.5">one request in flight</text>
+
+<line x1="390" y1="125" x2="418" y2="125" stroke="#444" marker-end="url(#a)"/>
+<line x1="390" y1="300" x2="418" y2="300" stroke="#444" marker-end="url(#a)"/>
+<line x1="640" y1="125" x2="668" y2="125" stroke="#444" marker-end="url(#a)"/>
+<line x1="775" y1="200" x2="775" y2="218" stroke="#444" marker-end="url(#a)"/>
+
+<text x="450" y="415" text-anchor="middle" font-size="11" fill="#333">A GetM to a line held in M elsewhere: DIR sets send = {owner}, the sender emits Recall, the owner's SnpData</text>
+<text x="450" y="433" text-anchor="middle" font-size="11" fill="#333">is written into the sram, the entry moves to EXEC, and the grant DATA_M carries the line (four hops).</text>
+<text x="450" y="455" text-anchor="middle" font-size="10" fill="#555">perf_o: hits, misses, upgrades, recalls, invs, back_invs, atomics, mem_reads, mem_writes</text>
+</svg>

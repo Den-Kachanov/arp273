@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: CERN-OHL-S-2.0
 # SPDX-FileCopyrightText: 2026 Denys Kachanov
 """
-The SoC (rtl/soc/soc_top.sv, ADR 019): two Sol cores, the arbiters, the CLINT and the atomics unit
+The cacheless SoC (rtl/soc/soc_flat.sv, ADR 019, ADR 021): two Sol cores, the arbiters, the CLINT and the atomics unit
 together. Every program starts on both harts at 0x8000_0000 and branches on mhartid to hart 1's part at
 word HART1; hart 0 ends the run with EBREAK. The memory outside (instruction and data port) is modelled
 here; it stalls at random in the slow runs. The C programs of sw/smp (make smp) test the same on Spike's
@@ -192,5 +192,5 @@ async def test_ipi_and_timers(dut):
 def test_soc_runner(xlen):
     """Build the SoC with two harts (Sol 2) for this XLEN and run the cocotb tests"""
     srcs = [str(common.source(m)) for m in MODULES + ("core_pipe", "rr_arbiter", "amo_unit", "clint")]
-    common.run("soc_top", __file__, xlen, extra_sources=srcs,
+    common.run("soc_flat", __file__, xlen, extra_sources=srcs,
                build_args=[f"-GNHARTS={NH}"] + [f"-G{k}={v}" for k, v in CONFIGS["sol2"].items()])

@@ -1,0 +1,1059 @@
+{
+ "meta": {
+  "date": "2026-11-29",
+  "commit": "4805898",
+  "programs": "coremark (1 iteration, build/energy/MUL_BITS4), rt-qsort, rt-dhrystone (make bench), mbench",
+  "spike": "--isa=rv64ima, commit log"
+ },
+ "line": 64,
+ "programs": {
+  "coremark1": {
+   "instructions": 350000,
+   "data_accesses": 73434,
+   "configs": [
+    {
+     "bytes": 4096,
+     "ways": 1,
+     "i": {
+      "accesses": 350000,
+      "hits": 349446,
+      "misses": 554,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 73434,
+      "hits": 73292,
+      "misses": 142,
+      "writebacks": 77
+     }
+    },
+    {
+     "bytes": 4096,
+     "ways": 2,
+     "i": {
+      "accesses": 350000,
+      "hits": 349651,
+      "misses": 349,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 73434,
+      "hits": 73330,
+      "misses": 104,
+      "writebacks": 27
+     }
+    },
+    {
+     "bytes": 4096,
+     "ways": 4,
+     "i": {
+      "accesses": 350000,
+      "hits": 349704,
+      "misses": 296,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 73434,
+      "hits": 73352,
+      "misses": 82,
+      "writebacks": 13
+     }
+    },
+    {
+     "bytes": 4096,
+     "ways": 8,
+     "i": {
+      "accesses": 350000,
+      "hits": 349711,
+      "misses": 289,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 73434,
+      "hits": 73355,
+      "misses": 79,
+      "writebacks": 8
+     }
+    },
+    {
+     "bytes": 8192,
+     "ways": 1,
+     "i": {
+      "accesses": 350000,
+      "hits": 349572,
+      "misses": 428,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 73434,
+      "hits": 73292,
+      "misses": 142,
+      "writebacks": 71
+     }
+    },
+    {
+     "bytes": 8192,
+     "ways": 2,
+     "i": {
+      "accesses": 350000,
+      "hits": 349793,
+      "misses": 207,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 73434,
+      "hits": 73356,
+      "misses": 78,
+      "writebacks": 1
+     }
+    },
+    {
+     "bytes": 8192,
+     "ways": 4,
+     "i": {
+      "accesses": 350000,
+      "hits": 349820,
+      "misses": 180,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 73434,
+      "hits": 73356,
+      "misses": 78,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 8192,
+     "ways": 8,
+     "i": {
+      "accesses": 350000,
+      "hits": 349819,
+      "misses": 181,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 73434,
+      "hits": 73356,
+      "misses": 78,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 16384,
+     "ways": 1,
+     "i": {
+      "accesses": 350000,
+      "hits": 349827,
+      "misses": 173,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 73434,
+      "hits": 73292,
+      "misses": 142,
+      "writebacks": 71
+     }
+    },
+    {
+     "bytes": 16384,
+     "ways": 2,
+     "i": {
+      "accesses": 350000,
+      "hits": 349827,
+      "misses": 173,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 73434,
+      "hits": 73356,
+      "misses": 78,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 16384,
+     "ways": 4,
+     "i": {
+      "accesses": 350000,
+      "hits": 349827,
+      "misses": 173,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 73434,
+      "hits": 73356,
+      "misses": 78,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 16384,
+     "ways": 8,
+     "i": {
+      "accesses": 350000,
+      "hits": 349827,
+      "misses": 173,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 73434,
+      "hits": 73356,
+      "misses": 78,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 32768,
+     "ways": 1,
+     "i": {
+      "accesses": 350000,
+      "hits": 349827,
+      "misses": 173,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 73434,
+      "hits": 73356,
+      "misses": 78,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 32768,
+     "ways": 2,
+     "i": {
+      "accesses": 350000,
+      "hits": 349827,
+      "misses": 173,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 73434,
+      "hits": 73356,
+      "misses": 78,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 32768,
+     "ways": 4,
+     "i": {
+      "accesses": 350000,
+      "hits": 349827,
+      "misses": 173,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 73434,
+      "hits": 73356,
+      "misses": 78,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 32768,
+     "ways": 8,
+     "i": {
+      "accesses": 350000,
+      "hits": 349827,
+      "misses": 173,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 73434,
+      "hits": 73356,
+      "misses": 78,
+      "writebacks": 0
+     }
+    }
+   ]
+  },
+  "rt-qsort": {
+   "instructions": 230000,
+   "data_accesses": 72850,
+   "configs": [
+    {
+     "bytes": 4096,
+     "ways": 1,
+     "i": {
+      "accesses": 230000,
+      "hits": 229974,
+      "misses": 26,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 72850,
+      "hits": 67950,
+      "misses": 4900,
+      "writebacks": 532
+     }
+    },
+    {
+     "bytes": 4096,
+     "ways": 2,
+     "i": {
+      "accesses": 230000,
+      "hits": 229974,
+      "misses": 26,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 72850,
+      "hits": 71900,
+      "misses": 950,
+      "writebacks": 453
+     }
+    },
+    {
+     "bytes": 4096,
+     "ways": 4,
+     "i": {
+      "accesses": 230000,
+      "hits": 229974,
+      "misses": 26,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 72850,
+      "hits": 71891,
+      "misses": 959,
+      "writebacks": 460
+     }
+    },
+    {
+     "bytes": 4096,
+     "ways": 8,
+     "i": {
+      "accesses": 230000,
+      "hits": 229974,
+      "misses": 26,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 72850,
+      "hits": 71874,
+      "misses": 976,
+      "writebacks": 465
+     }
+    },
+    {
+     "bytes": 8192,
+     "ways": 1,
+     "i": {
+      "accesses": 230000,
+      "hits": 229974,
+      "misses": 26,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 72850,
+      "hits": 68512,
+      "misses": 4338,
+      "writebacks": 329
+     }
+    },
+    {
+     "bytes": 8192,
+     "ways": 2,
+     "i": {
+      "accesses": 230000,
+      "hits": 229974,
+      "misses": 26,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 72850,
+      "hits": 72348,
+      "misses": 502,
+      "writebacks": 278
+     }
+    },
+    {
+     "bytes": 8192,
+     "ways": 4,
+     "i": {
+      "accesses": 230000,
+      "hits": 229974,
+      "misses": 26,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 72850,
+      "hits": 72320,
+      "misses": 530,
+      "writebacks": 279
+     }
+    },
+    {
+     "bytes": 8192,
+     "ways": 8,
+     "i": {
+      "accesses": 230000,
+      "hits": 229974,
+      "misses": 26,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 72850,
+      "hits": 72294,
+      "misses": 556,
+      "writebacks": 285
+     }
+    },
+    {
+     "bytes": 16384,
+     "ways": 1,
+     "i": {
+      "accesses": 230000,
+      "hits": 229974,
+      "misses": 26,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 72850,
+      "hits": 72523,
+      "misses": 327,
+      "writebacks": 62
+     }
+    },
+    {
+     "bytes": 16384,
+     "ways": 2,
+     "i": {
+      "accesses": 230000,
+      "hits": 229974,
+      "misses": 26,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 72850,
+      "hits": 72563,
+      "misses": 287,
+      "writebacks": 26
+     }
+    },
+    {
+     "bytes": 16384,
+     "ways": 4,
+     "i": {
+      "accesses": 230000,
+      "hits": 229974,
+      "misses": 26,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 72850,
+      "hits": 72550,
+      "misses": 300,
+      "writebacks": 39
+     }
+    },
+    {
+     "bytes": 16384,
+     "ways": 8,
+     "i": {
+      "accesses": 230000,
+      "hits": 229974,
+      "misses": 26,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 72850,
+      "hits": 72524,
+      "misses": 326,
+      "writebacks": 65
+     }
+    },
+    {
+     "bytes": 32768,
+     "ways": 1,
+     "i": {
+      "accesses": 230000,
+      "hits": 229974,
+      "misses": 26,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 72850,
+      "hits": 72578,
+      "misses": 272,
+      "writebacks": 2
+     }
+    },
+    {
+     "bytes": 32768,
+     "ways": 2,
+     "i": {
+      "accesses": 230000,
+      "hits": 229974,
+      "misses": 26,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 72850,
+      "hits": 72579,
+      "misses": 271,
+      "writebacks": 1
+     }
+    },
+    {
+     "bytes": 32768,
+     "ways": 4,
+     "i": {
+      "accesses": 230000,
+      "hits": 229974,
+      "misses": 26,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 72850,
+      "hits": 72579,
+      "misses": 271,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 32768,
+     "ways": 8,
+     "i": {
+      "accesses": 230000,
+      "hits": 229974,
+      "misses": 26,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 72850,
+      "hits": 72579,
+      "misses": 271,
+      "writebacks": 0
+     }
+    }
+   ]
+  },
+  "rt-dhrystone": {
+   "instructions": 270000,
+   "data_accesses": 98527,
+   "configs": [
+    {
+     "bytes": 4096,
+     "ways": 1,
+     "i": {
+      "accesses": 270000,
+      "hits": 269939,
+      "misses": 61,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 98527,
+      "hits": 98498,
+      "misses": 29,
+      "writebacks": 1
+     }
+    },
+    {
+     "bytes": 4096,
+     "ways": 2,
+     "i": {
+      "accesses": 270000,
+      "hits": 269939,
+      "misses": 61,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 98527,
+      "hits": 98499,
+      "misses": 28,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 4096,
+     "ways": 4,
+     "i": {
+      "accesses": 270000,
+      "hits": 269939,
+      "misses": 61,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 98527,
+      "hits": 98499,
+      "misses": 28,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 4096,
+     "ways": 8,
+     "i": {
+      "accesses": 270000,
+      "hits": 269939,
+      "misses": 61,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 98527,
+      "hits": 98499,
+      "misses": 28,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 8192,
+     "ways": 1,
+     "i": {
+      "accesses": 270000,
+      "hits": 269939,
+      "misses": 61,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 98527,
+      "hits": 98499,
+      "misses": 28,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 8192,
+     "ways": 2,
+     "i": {
+      "accesses": 270000,
+      "hits": 269939,
+      "misses": 61,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 98527,
+      "hits": 98499,
+      "misses": 28,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 8192,
+     "ways": 4,
+     "i": {
+      "accesses": 270000,
+      "hits": 269939,
+      "misses": 61,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 98527,
+      "hits": 98499,
+      "misses": 28,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 8192,
+     "ways": 8,
+     "i": {
+      "accesses": 270000,
+      "hits": 269939,
+      "misses": 61,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 98527,
+      "hits": 98499,
+      "misses": 28,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 16384,
+     "ways": 1,
+     "i": {
+      "accesses": 270000,
+      "hits": 269939,
+      "misses": 61,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 98527,
+      "hits": 98499,
+      "misses": 28,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 16384,
+     "ways": 2,
+     "i": {
+      "accesses": 270000,
+      "hits": 269939,
+      "misses": 61,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 98527,
+      "hits": 98499,
+      "misses": 28,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 16384,
+     "ways": 4,
+     "i": {
+      "accesses": 270000,
+      "hits": 269939,
+      "misses": 61,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 98527,
+      "hits": 98499,
+      "misses": 28,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 16384,
+     "ways": 8,
+     "i": {
+      "accesses": 270000,
+      "hits": 269939,
+      "misses": 61,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 98527,
+      "hits": 98499,
+      "misses": 28,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 32768,
+     "ways": 1,
+     "i": {
+      "accesses": 270000,
+      "hits": 269939,
+      "misses": 61,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 98527,
+      "hits": 98499,
+      "misses": 28,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 32768,
+     "ways": 2,
+     "i": {
+      "accesses": 270000,
+      "hits": 269939,
+      "misses": 61,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 98527,
+      "hits": 98499,
+      "misses": 28,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 32768,
+     "ways": 4,
+     "i": {
+      "accesses": 270000,
+      "hits": 269939,
+      "misses": 61,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 98527,
+      "hits": 98499,
+      "misses": 28,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 32768,
+     "ways": 8,
+     "i": {
+      "accesses": 270000,
+      "hits": 269939,
+      "misses": 61,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 98527,
+      "hits": 98499,
+      "misses": 28,
+      "writebacks": 0
+     }
+    }
+   ]
+  },
+  "mbench": {
+   "instructions": 5000,
+   "data_accesses": 572,
+   "configs": [
+    {
+     "bytes": 4096,
+     "ways": 1,
+     "i": {
+      "accesses": 5000,
+      "hits": 4986,
+      "misses": 14,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 572,
+      "hits": 561,
+      "misses": 11,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 4096,
+     "ways": 2,
+     "i": {
+      "accesses": 5000,
+      "hits": 4986,
+      "misses": 14,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 572,
+      "hits": 561,
+      "misses": 11,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 4096,
+     "ways": 4,
+     "i": {
+      "accesses": 5000,
+      "hits": 4986,
+      "misses": 14,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 572,
+      "hits": 561,
+      "misses": 11,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 4096,
+     "ways": 8,
+     "i": {
+      "accesses": 5000,
+      "hits": 4986,
+      "misses": 14,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 572,
+      "hits": 561,
+      "misses": 11,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 8192,
+     "ways": 1,
+     "i": {
+      "accesses": 5000,
+      "hits": 4986,
+      "misses": 14,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 572,
+      "hits": 561,
+      "misses": 11,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 8192,
+     "ways": 2,
+     "i": {
+      "accesses": 5000,
+      "hits": 4986,
+      "misses": 14,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 572,
+      "hits": 561,
+      "misses": 11,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 8192,
+     "ways": 4,
+     "i": {
+      "accesses": 5000,
+      "hits": 4986,
+      "misses": 14,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 572,
+      "hits": 561,
+      "misses": 11,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 8192,
+     "ways": 8,
+     "i": {
+      "accesses": 5000,
+      "hits": 4986,
+      "misses": 14,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 572,
+      "hits": 561,
+      "misses": 11,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 16384,
+     "ways": 1,
+     "i": {
+      "accesses": 5000,
+      "hits": 4986,
+      "misses": 14,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 572,
+      "hits": 561,
+      "misses": 11,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 16384,
+     "ways": 2,
+     "i": {
+      "accesses": 5000,
+      "hits": 4986,
+      "misses": 14,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 572,
+      "hits": 561,
+      "misses": 11,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 16384,
+     "ways": 4,
+     "i": {
+      "accesses": 5000,
+      "hits": 4986,
+      "misses": 14,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 572,
+      "hits": 561,
+      "misses": 11,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 16384,
+     "ways": 8,
+     "i": {
+      "accesses": 5000,
+      "hits": 4986,
+      "misses": 14,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 572,
+      "hits": 561,
+      "misses": 11,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 32768,
+     "ways": 1,
+     "i": {
+      "accesses": 5000,
+      "hits": 4986,
+      "misses": 14,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 572,
+      "hits": 561,
+      "misses": 11,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 32768,
+     "ways": 2,
+     "i": {
+      "accesses": 5000,
+      "hits": 4986,
+      "misses": 14,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 572,
+      "hits": 561,
+      "misses": 11,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 32768,
+     "ways": 4,
+     "i": {
+      "accesses": 5000,
+      "hits": 4986,
+      "misses": 14,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 572,
+      "hits": 561,
+      "misses": 11,
+      "writebacks": 0
+     }
+    },
+    {
+     "bytes": 32768,
+     "ways": 8,
+     "i": {
+      "accesses": 5000,
+      "hits": 4986,
+      "misses": 14,
+      "writebacks": 0
+     },
+     "d": {
+      "accesses": 572,
+      "hits": 561,
+      "misses": 11,
+      "writebacks": 0
+     }
+    }
+   ]
+  }
+ }
+}

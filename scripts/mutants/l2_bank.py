@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: CERN-OHL-S-2.0
+# SPDX-FileCopyrightText: 2026 Denys Kachanov
+"""Mutants of rtl/cache/l2_bank.sv for tb/unit/test_l2_bank.py (see scripts/mutate.py)"""
+
+RTL = "rtl/cache/l2_bank.sv"
+TEST = "tb/unit/test_l2_bank.py"
+
+MUTANTS = [
+    ("a memory read while the last answer waits to be written",
+     "if (act == A_NONE && !mem_busy_q && !fill_pend_q)\n\t\t\t\t\tfor (int i = TT - 1; i >= 0; i--)\n\t\t\t\t\t\tif (t_valid_q[i] && t_ph_q[i] == PH_FILL)",
+     "if (act == A_NONE && !mem_busy_q)\n\t\t\t\t\tfor (int i = TT - 1; i >= 0; i--)\n\t\t\t\t\t\tif (t_valid_q[i] && t_ph_q[i] == PH_FILL)"),
+    ("owner not recalled on GetM",
+     "\t\t\tsoc_pkg::REQ_GETM: if (st_q[dx] == D_M && own_q[dx] != dsrc) begin\n\t\t\t\td_send = onehot(own_q[dx]);",
+     "\t\t\tsoc_pkg::REQ_GETM: if (st_q[dx] == D_M && own_q[dx] != dsrc) begin\n\t\t\t\td_send = '0;"),
+    ("owner not downgraded on GetS",
+     "soc_pkg::REQ_READ_ONCE: if (st_q[dx] == D_M && own_q[dx] != dsrc) begin\n\t\t\t\td_send = onehot(own_q[dx]);",
+     "soc_pkg::REQ_READ_ONCE: if (st_q[dx] == D_M && own_q[dx] != dsrc) begin\n\t\t\t\td_send = '0;"),
+    ("other sharers not invalidated on GetM",
+     "d_send = sh_q[dx] & ~onehot(dsrc); d_snp = soc_pkg::SNP_INV;",
+     "d_send = '0; d_snp = soc_pkg::SNP_INV;"),
+    ("sharer bit not cleared on GetS from M",
+     "sh_q[x]  <= ((st_q[x] == D_M) ? onehot(own_q[x]) : sh_q[x]) | onehot(src);",
+     "sh_q[x]  <= sh_q[x] | onehot(src);"),
+    ("reservation not cleared by a write",
+     "resv_l_q[a] == t_line_q[(ctl_q == C_USE_EXEC) ? ue : act_e_i]) resv_v_q[a] <= 1'b0;",
+     "resv_l_q[a] == t_line_q[(ctl_q == C_USE_EXEC) ? ue : act_e_i]) resv_v_q[a] <= resv_v_q[a];"),
+    ("strobe merge inverted",
+     "s_be = (t_op_q[act_e_i] == soc_pkg::REQ_PUTM) ? '1 : t_strb_q[act_e_i];",
+     "s_be = (t_op_q[act_e_i] == soc_pkg::REQ_PUTM) ? '1 : ~t_strb_q[act_e_i];"),
+    ("victim with a transaction allowed", "r_vic_ok = ~r_busyw[r_vic];", "r_vic_ok = 1'b1;"),
+    ("upgrade sends data",
+     "soc_pkg::REQ_GETM:       need_rd[i] = ~(st_q[t_idx_q[i]] == D_S && sh_q[t_idx_q[i]][ai(t_src_q[i])]);",
+     "soc_pkg::REQ_GETM:       need_rd[i] = 1'b1;"),
+    ("busy line not waited for", "\t\t\t\tr_lbusy = 1'b1;", "\t\t\t\tr_lbusy = 1'b0;"),
+    ("dirty snoop data dropped",
+     "assign rsp_wr = rsp_valid_i & rsp_hit & (rsp_i.op == soc_pkg::RSP_SNP_DATA) & rsp_i.dirty;",
+     "assign rsp_wr = 1'b0;"),
+    ("dirty victim not written back", "end else if (v_q[r_vidx] && d_q[r_vidx]) begin",
+     "end else if (1'b0) begin"),
+    ("shared victim not invalidated", "end else if (v_q[r_vidx] && st_q[r_vidx] == D_S && sh_q[r_vidx] != '0) begin",
+     "end else if (1'b0) begin"),
+    ("AMO .W compares unsigned", "a_sa = WORD'($signed(a_a[31:0]));", "a_sa = WORD'(a_a[31:0]);"),
+    ("SC ignores the reservation", "d_scok = resv_v_q[ai(dsrc)] && resv_l_q[ai(dsrc)] == t_line_q[act_e_i];",
+     "d_scok = 1'b1;"),
+    ("LR sets no reservation", "resv_v_q[ai(src)] <= 1'b1;", "resv_v_q[ai(src)] <= 1'b0;"),
+    ("stale PutM written",
+     "need_wr[i] = t_hasway_q[i] && st_q[t_idx_q[i]] == D_M && own_q[t_idx_q[i]] == t_src_q[i];",
+     "need_wr[i] = t_hasway_q[i];"),
+    ("fill not counted as one read", "perf_q.mem_reads <= perf_q.mem_reads + 64'd1;",
+     "perf_q.mem_reads <= perf_q.mem_reads + 64'd2;"),
+]

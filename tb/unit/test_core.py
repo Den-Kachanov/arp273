@@ -88,6 +88,10 @@ class Memory:
         return word
 
 
+FENCE_I = 0x0000100F
+FENCE_I_PULSES = []     # (cycle, commit_valid, commit_inst) of every cycle with fence_i_o (run_pipe)
+
+
 def is_pipe(dut):
     """The pipelined core has the valid/ready memory ports (ADR 013)"""
     return hasattr(dut, "imem_req_valid_o")
@@ -130,6 +134,7 @@ async def run_pipe(dut, words, max_cycles=MAX_CYCLES, stall=PIPE_STALL, extra=PI
     nbytes = common.xlen() // 8
     mem = Memory(words)
     rng = random.Random(seed)
+    FENCE_I_PULSES.clear()
     trace = []
     pend = {"i": None, "d": None}      # (cycle of the response, data)
 
@@ -205,6 +210,8 @@ async def run_pipe(dut, words, max_cycles=MAX_CYCLES, stall=PIPE_STALL, extra=PI
         elif due["d"]:
             pend["d"] = None
 
+        if int(dut.fence_i_o.value):
+            FENCE_I_PULSES.append((cycle, int(dut.commit_valid_o.value), int(dut.commit_inst_o.value)))
         if int(dut.commit_valid_o.value):
             trace.append({"pc": int(dut.commit_pc_o.value), "inst": int(dut.commit_inst_o.value),
                           "we": int(dut.commit_we_o.value), "rd": int(dut.commit_rd_o.value),
@@ -279,6 +286,26 @@ def registers(trace):
 def sext32(x):
     """Sign-extend the low 32 bits to XLEN bits"""
     return common.to_signed(x, 32) & common.mask()
+
+
+@cocotb.test()
+async def test_fence_i_pulse(dut):
+    """fence_i_o is high for exactly one cycle per retired FENCE.I, and never for a flushed one"""
+    if not is_pipe(dut):
+        return                          # the single-cycle core stops at system instructions
+    prog = [
+        FENCE_I,
+        asm.addi(1, 0, 1),
+        asm.beq(0, 0, 8),               # taken: the FENCE.I after it is flushed
+        FENCE_I,
+        FENCE_I,
+        asm.ECALL,
+    ]
+    trace, _, _ = await run_program(dut, prog)
+    assert len(FENCE_I_PULSES) == 2, FENCE_I_PULSES
+    for cyc, valid, inst in FENCE_I_PULSES:
+        assert valid == 1 and inst == FENCE_I, f"cycle {cyc}: the pulse is not the retirement of a FENCE.I"
+    assert [c["pc"] for c in trace if c["inst"] == FENCE_I] == [BASE, BASE + 16]
 
 
 @cocotb.test()
