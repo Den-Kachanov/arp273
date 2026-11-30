@@ -7,12 +7,13 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <!-- SPDX-License-Identifier: CERN-OHL-S-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 Denys Kachanov -->
-<!-- The page of scripts/pipeview.py: the trace of one run is inlined below in place of the marker -->
+<!-- The page of scripts/pipeview.py: the trace of one run is inlined below in place of the marker.
+     One core: its pipeline. The SoC: the shared parts (arbiters, atomics unit, CLINT), then every hart -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
-/* Layout: a control bar, then the five-stage diagram as the hero, the pipeline chart under it, and a side
-   column with the register file, CSRs, memory traffic and the program listing */
+/* Layout: a control bar; the SoC's shared parts (if any) and one five-stage diagram with its pipeline chart
+   per hart on the left; registers, CSRs, memory traffic and the listing on the right */
 :root {
   --bg: #f3f5f4;
   --panel: #ffffff;
@@ -22,7 +23,8 @@
   --grid: #e6ebe9;
   --accent: #0f6c5c;
   --if: #2a8f8a; --id: #3b63b8; --ex: #c27a12; --mem: #7c4fb3; --wb: #2e8a46;
-  --stall: #c27a12;
+  --h0: #2f6fb0; --h1: #b5532a; --h2: #4d8a2e; --h3: #8a3f8f;
+  --stall: #b56d0a;
   --bad: #c0392b;
   --hi: #fff3c4;
   --font-ui: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
@@ -32,12 +34,14 @@
   :root:not([data-theme="light"]) {
     --bg: #0f1413; --panel: #171e1c; --ink: #e3ebe8; --muted: #93a39e; --line: #2c3834; --grid: #222b28;
     --accent: #43c2a6; --if: #45b8b1; --id: #7d9cf0; --ex: #e8a33a; --mem: #ad86e3; --wb: #5cc276;
+    --h0: #6aa6e6; --h1: #ec8c62; --h2: #8cc96c; --h3: #c88ccc;
     --stall: #e8a33a; --bad: #ef6f61; --hi: #3d3820; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #0f1413; --panel: #171e1c; --ink: #e3ebe8; --muted: #93a39e; --line: #2c3834; --grid: #222b28;
   --accent: #43c2a6; --if: #45b8b1; --id: #7d9cf0; --ex: #e8a33a; --mem: #ad86e3; --wb: #5cc276;
+  --h0: #6aa6e6; --h1: #ec8c62; --h2: #8cc96c; --h3: #c88ccc;
   --stall: #e8a33a; --bad: #ef6f61; --hi: #3d3820; color-scheme: dark;
 }
 html, body { height: 100%; }
@@ -48,7 +52,6 @@ body {
   padding-block: 12px 24px;
 }
 * { box-sizing: border-box; }
-.mono { font-family: var(--font-data); font-variant-numeric: tabular-nums; }
 header.bar {
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px;
   position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg);
@@ -66,6 +69,7 @@ button {
 button:hover { border-color: var(--accent); }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 button.play { background: var(--accent); color: var(--panel); border-color: var(--accent); min-width: 64px; }
+button.sel { border-color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
 input[type="number"] { width: 84px; font: 13px var(--font-data); padding: 5px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); }
 input[type="range"] { width: 110px; accent-color: var(--accent); }
 .counter { display: flex; gap: 14px; font-size: 13px; }
@@ -77,15 +81,17 @@ input[type="range"] { width: 110px; accent-color: var(--accent); }
 main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; margin-top: 14px; }
 @media (max-width: 1100px) { main { grid-template-columns: minmax(0, 1fr); } }
 section.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; min-width: 0; }
-section.panel h2 { font: 600 11px var(--font-ui); text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin: 0 0 8px; }
+section.panel h2 { font: 600 11px var(--font-ui); text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin: 0 0 8px; display: flex; gap: 8px; align-items: center; }
+section.panel h2 .tag { color: #fff; border-radius: 4px; padding: 1px 6px; letter-spacing: .06em; }
 .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .scroll { overflow-x: auto; }
 svg text { font-family: var(--font-data); }
-.stagebox { fill: var(--panel); stroke: var(--line); stroke-width: 1.2; }
-.stagebox.busy { stroke-width: 2.2; }
-.stagebox.stall { stroke-dasharray: 6 4; }
+.box { fill: var(--panel); stroke: var(--line); stroke-width: 1.2; }
+.box.busy { stroke-width: 2.2; }
+.box.stall { stroke-dasharray: 6 4; }
 .wire { stroke: var(--line); stroke-width: 2; fill: none; }
-.wire.on { stroke-width: 3; }
+.wire.on { stroke-width: 3.2; }
+.wire.wait { stroke-dasharray: 4 4; stroke-width: 2.4; }
 .lbl { fill: var(--muted); font-size: 11px; }
 .txt { fill: var(--ink); font-size: 12.5px; }
 .big { fill: var(--ink); font-size: 14px; font-weight: 600; }
@@ -101,34 +107,35 @@ svg text { font-family: var(--font-data); }
 .chart tr.flushed td.name { color: var(--muted); text-decoration: line-through; }
 .regs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 10px; font: 11.5px var(--font-data); }
 .reg { display: flex; justify-content: space-between; gap: 6px; padding: 1px 4px; border-radius: 3px; white-space: nowrap; }
-.reg span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .reg span:first-child { color: var(--muted); }
+.reg span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .reg.w { background: var(--hi); }
 .reg.r { box-shadow: inset 2px 0 0 var(--ex); }
 .kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; font: 12px var(--font-data); }
 .kv span:nth-child(odd) { color: var(--muted); }
 .kv .chg { background: var(--hi); border-radius: 3px; }
-.log { font: 12px var(--font-data); max-height: 170px; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; }
+.log { font: 12px var(--font-data); max-height: 190px; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; white-space: pre; }
 .log div.now { background: var(--hi); }
 .listing { font: 12px var(--font-data); max-height: 380px; overflow-y: auto; }
-.listing div { display: grid; grid-template-columns: 64px 36px minmax(0, 1fr); gap: 6px; padding: 0 4px; white-space: nowrap; }
+.listing div { display: grid; grid-template-columns: 64px 70px minmax(0, 1fr); gap: 6px; padding: 0 4px; white-space: nowrap; }
 .listing .label { color: var(--accent); grid-template-columns: 1fr; padding-top: 4px; }
-.listing .chips { display: flex; gap: 2px; }
+.listing .chips { display: flex; gap: 2px; flex-wrap: wrap; }
 .chip { font-size: 9px; font-weight: 600; color: #fff; border-radius: 3px; padding: 0 3px; line-height: 15px; }
 .listing span.t { overflow: hidden; text-overflow: ellipsis; }
 .listing .pc { color: var(--muted); }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); margin-top: 8px; }
 .legend i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
 .note { color: var(--muted); font-size: 12px; }
-.irqs { display: flex; gap: 8px; font: 12px var(--font-data); }
+.irqs { display: flex; gap: 8px; font: 12px var(--font-data); flex-wrap: wrap; }
 .irqs span { padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); }
 .irqs span.on { border-color: var(--bad); color: var(--bad); font-weight: 600; }
+.picker { display: flex; gap: 6px; margin-bottom: 8px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
 <header class="bar">
-  <div class="brand"><b>Sol pipeline</b><span id="meta"></span></div>
+  <div class="brand"><b id="title">Sol pipeline</b><span id="meta"></span></div>
   <div class="controls" role="group" aria-label="Step through cycles">
     <button id="first" title="First cycle (Home)">|&lt;</button>
     <button id="back10" title="10 cycles back (Shift+Left)">-10</button>
@@ -140,35 +147,16 @@ svg text { font-family: var(--font-data); }
     <label class="note" for="speed">speed</label><input id="speed" type="range" min="1" max="40" value="6">
     <label class="note" for="goto">cycle</label><input id="goto" type="number" min="0" value="0">
   </div>
-  <div class="counter">
-    <div><small>cycle</small><strong id="cyc">0</strong></div>
-    <div><small>retired</small><strong id="ret">0</strong></div>
-    <div><small>CPI so far</small><strong id="cpi">-</strong></div>
-  </div>
+  <div class="counter" id="counters"></div>
   <div class="scrub"><input id="scrub" type="range" min="0" value="0" aria-label="Cycle"></div>
 </header>
 
 <main>
-  <div class="col">
-    <section class="panel">
-      <h2>What every stage does in this cycle</h2>
-      <div class="scroll"><svg id="pipe" viewBox="0 0 1200 380" width="100%" style="min-width:820px" role="img" aria-label="The five pipeline stages"></svg></div>
-      <div class="legend">
-        <span><i style="background:var(--if)"></i>IF fetch</span><span><i style="background:var(--id)"></i>ID decode</span>
-        <span><i style="background:var(--ex)"></i>EX execute</span><span><i style="background:var(--mem)"></i>MEM data request</span>
-        <span><i style="background:var(--wb)"></i>WB write back, commit</span>
-        <span>dashed box: the stage holds its instruction this cycle</span><span>thick wire: used this cycle</span>
-      </div>
-    </section>
-    <section class="panel">
-      <h2>Pipeline chart: instructions by cycles</h2>
-      <div class="scroll"><table class="chart" id="chart"></table></div>
-      <div class="legend"><span>striped: waiting in that stage</span><span>&#10003; committed</span><span>&#10007; flushed (wrong path)</span><span>! exception or interrupt taken</span></div>
-    </section>
-  </div>
+  <div class="col" id="left"></div>
   <div class="col">
     <section class="panel">
       <h2>Register file, as read in this cycle (hex)</h2>
+      <div class="picker" id="picker"></div>
       <div class="regs" id="regs"></div>
       <p class="note" id="regnote"></p>
     </section>
@@ -178,7 +166,7 @@ svg text { font-family: var(--font-data); }
       <div class="kv" id="csrs" style="margin-top:8px"></div>
     </section>
     <section class="panel">
-      <h2>Data memory traffic</h2>
+      <h2 id="memtitle">Data memory traffic</h2>
       <div class="log" id="memlog"></div>
     </section>
     <section class="panel">
@@ -192,128 +180,293 @@ svg text { font-family: var(--font-data); }
 <script>
 "use strict";
 const T = JSON.parse(document.getElementById("trace").textContent);
-const C = T.cycles, I = T.inst, N = C.length;
+const H = T.harts, NH = H.length, SOC = T.soc, N = H[0].cycles.length;
 const STAGES = ["id", "ex", "mem", "wb"];
 const COLOR = { IF: "var(--if)", ID: "var(--id)", EX: "var(--ex)", MEM: "var(--mem)", WB: "var(--wb)" };
+const HC = h => `var(--h${h % 4})`;
 const ABI = ["zero","ra","sp","gp","tp","t0","t1","t2","s0","s1","a0","a1","a2","a3","a4","a5","a6","a7",
              "s2","s3","s4","s5","s6","s7","s8","s9","s10","s11","t3","t4","t5","t6"];
 const byPc = new Map(T.listing.map(l => [l.pc, l]));
 const $ = id => document.getElementById(id);
 const short = h => h == null ? "-" : "0x" + h;
-const text = pc => (byPc.get(pc) || {}).text || "?";
-
-// register file before each cycle: snapshots every 128 cycles, replayed in between
-const SNAP = 128, snaps = [];
-{
-  const r = Array(32).fill(null); r[0] = "0";
-  for (let c = 0; c < N; c++) {
-    if (c % SNAP === 0) snaps.push(r.slice());
-    const w = C[c].w; if (w) r[w[0]] = w[1];
-  }
-}
-function regsAt(c) {
-  const r = snaps[Math.floor(c / SNAP)].slice();
-  for (let k = c - (c % SNAP); k < c; k++) { const w = C[k].w; if (w) r[w[0]] = w[1]; }
-  return r;
-}
-
-$("meta").textContent = `${T.program} · ${T.params} · ${T.memory} · ${N} cycles`;
-$("scrub").max = N - 1; $("goto").max = N - 1;
-
-// ---- the diagram
 const NS = "http://www.w3.org/2000/svg";
-const svg = $("pipe");
-function el(tag, attrs, parent = svg) {
+function el(tag, attrs, parent) {
   const e = document.createElementNS(NS, tag);
   for (const k in attrs) e.setAttribute(k, attrs[k]);
   parent.appendChild(e); return e;
 }
-const BX = [16, 252, 488, 724, 960], BW = 220, BY = 118, BH = 150;
-const names = ["IF", "ID", "EX", "MEM", "WB"];
-const box = [], ttl = [], line = [];
-// memories and the register file
-el("rect", { x: 16, y: 8, width: 220, height: 44, rx: 6, class: "stagebox" });
-el("text", { x: 26, y: 26, class: "lbl" }).textContent = "instruction memory";
-const imemTxt = el("text", { x: 26, y: 43, class: "txt" });
-el("rect", { x: 724, y: 8, width: 456, height: 44, rx: 6, class: "stagebox" });
-el("text", { x: 734, y: 26, class: "lbl" }).textContent = "data memory";
-const dmemTxt = el("text", { x: 734, y: 43, class: "txt" });
-el("rect", { x: 252, y: 324, width: 928, height: 44, rx: 6, class: "stagebox" });
-el("text", { x: 262, y: 342, class: "lbl" }).textContent = "register file: ID reads, WB writes";
-const rfTxt = el("text", { x: 262, y: 359, class: "txt" });
-// wires (drawn first, boxes cover their ends)
-const W = {};
-function wire(id, d, color) { W[id] = el("path", { d, class: "wire", "data-c": color, "marker-end": "" }); }
-wire("ireq", "M 90 118 L 90 52", "var(--if)");
-wire("irsp", "M 160 52 L 160 118", "var(--if)");
-wire("dreq", "M 836 118 L 836 52", "var(--mem)");
-wire("drsp", "M 1070 52 L 1070 118", "var(--wb)");
-wire("rfr", "M 362 324 L 362 268", "var(--id)");
-wire("rfw", "M 1070 268 L 1070 324", "var(--wb)");
-wire("fmem", "M 834 268 C 834 300, 600 300, 600 268", "var(--mem)");
-wire("fwb", "M 1040 268 C 1040 312, 640 312, 640 268", "var(--wb)");
-wire("rex", "M 598 118 L 598 92 L 126 92 L 126 118", "var(--bad)");
-wire("rwb", "M 1110 118 L 1110 74 L 60 74 L 60 118", "var(--bad)");
-for (let k = 0; k < 4; k++) wire("adv" + k, `M ${BX[k] + BW} ${BY + 75} L ${BX[k + 1]} ${BY + 75}`, COLOR[names[k + 1]]);
-const lab = {
-  ireq: el("text", { x: 96, y: 90, class: "lbl" }), dreq: el("text", { x: 842, y: 70, class: "lbl" }),
-  rfw: el("text", { x: 1076, y: 300, class: "lbl" }), fwd: el("text", { x: 600, y: 316, class: "lbl", "text-anchor": "middle" }),
-  rex: el("text", { x: 360, y: 88, class: "lbl", "text-anchor": "middle" }), rwb: el("text", { x: 700, y: 70, class: "lbl", "text-anchor": "middle" }),
-};
-for (let k = 0; k < 5; k++) {
-  box[k] = el("rect", { x: BX[k], y: BY, width: BW, height: BH, rx: 8, class: "stagebox" });
-  el("rect", { x: BX[k], y: BY, width: 6, height: BH, fill: COLOR[names[k]] });
-  el("text", { x: BX[k] + 16, y: BY + 22, class: "big", fill: COLOR[names[k]] }).textContent = names[k];
-  ttl[k] = el("text", { x: BX[k] + 60, y: BY + 22, class: "lbl" });
-  line[k] = [];
-  for (let j = 0; j < 5; j++) line[k][j] = el("text", { x: BX[k] + 16, y: BY + 46 + j * 19, class: j === 4 ? "why" : "txt" });
-}
 function fit(s, n = 27) { return s.length > n ? s.slice(0, n - 1) + "…" : s; }
-function setWire(id, on) {
-  const w = W[id]; w.classList.toggle("on", !!on); w.style.stroke = on ? w.dataset.c : "";
+function html(tag, cls, parent, text) {
+  const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text;
+  parent.appendChild(e); return e;
 }
 
-// ---- the chart
-function chart(c) {
-  const lo = Math.max(0, c - 14), hi = Math.min(N - 1, c + 14);
-  const rows = [];
-  for (let k = 0; k < I.length; k++) {
-    const cells = I[k].cells;
-    let any = false;
-    for (let x = lo; x <= hi && !any; x++) if (cells[x]) any = true;
-    if (any) rows.push(k);
+$("title").textContent = NH > 1 ? `SoC: ${NH} Sol harts` : "Sol pipeline";
+$("meta").textContent = `${T.program} · ${T.params} · ${T.memory} · ${N} cycles`;
+$("scrub").max = N - 1; $("goto").max = N - 1;
+
+// register files: snapshots every 128 cycles per hart
+const SNAP = 128;
+const snaps = H.map(h => {
+  const r = Array(32).fill(null), out = []; r[0] = "0";
+  for (let c = 0; c < N; c++) { if (c % SNAP === 0) out.push(r.slice()); const w = h.cycles[c].w; if (w) r[w[0]] = w[1]; }
+  return out;
+});
+function regsAt(h, c) {
+  const r = snaps[h][Math.floor(c / SNAP)].slice(), C = H[h].cycles;
+  for (let k = c - (c % SNAP); k < c; k++) { const w = C[k].w; if (w) r[w[0]] = w[1]; }
+  return r;
+}
+
+// ---------------------------------------------------------------- the SoC's shared parts
+let socView = null;
+if (SOC) {
+  const sec = html("section", "panel", $("left"));
+  html("h2", null, sec, "Shared by the harts: arbiters, CLINT, atomics unit, memory");
+  const wrap = html("div", "scroll", sec);
+  const hh = 92, top = 16, height = Math.max(360, top + NH * (hh + 14) + 10);
+  const svg = el("svg", { viewBox: `0 0 1200 ${height}`, width: "100%", style: "min-width:820px", role: "img",
+                          "aria-label": "Arbiters, CLINT and atomics unit" }, wrap);
+  const W = {}, T_ = {};
+  function wire(id, d, color) { W[id] = el("path", { d, class: "wire", "data-c": color }, svg); }
+  function setWire(id, state) {
+    const w = W[id]; w.classList.toggle("on", state === 2); w.classList.toggle("wait", state === 1);
+    w.style.stroke = state ? w.dataset.c : "";
   }
-  // keep the rows nearest the instructions in flight
-  const inFlight = C[c].i.filter(v => v != null);
-  const centre = inFlight.length ? inFlight[0] : (rows[0] || 0);
-  const shown = rows.filter(k => Math.abs(k - centre) <= 9).slice(0, 16);
-  let h = "<tr><th></th>";
-  for (let x = lo; x <= hi; x++) h += `<th class="${x === c ? "now" : ""}">${x}</th>`;
-  h += "</tr>";
-  for (const k of shown) {
-    const it = I[k], end = it.end;
-    h += `<tr class="${end[0] === "flush" ? "flushed" : ""}"><td class="name" title="${it.pc}: ${it.text}">${it.pc.slice(-5)} ${it.text}</td>`;
-    for (let x = lo; x <= hi; x++) {
-      const v = it.cells[x], now = x === c ? " now" : "";
-      if (v) {
-        const st = v.endsWith("*"), s = v.replace("*", "");
-        h += `<td class="s${st ? " st" : ""}${now}" style="background-color:${COLOR[s]}">${s}</td>`;
-      } else if (x === end[1] + 1) {
-        const m = { commit: "&#10003;", flush: "&#10007;", trap: "!", irq: "!" }[end[0]];
-        h += `<td class="end${now}">${m}</td>`;
-      } else h += `<td class="${now.trim()}"></td>`;
+  // boxes: harts on the left, arbiters, then CLINT / atomics unit / memories
+  const hy = h => top + h * (hh + 14);
+  for (let h = 0; h < NH; h++) {
+    wire(`i${h}`, `M 190 ${hy(h) + 28} C 260 ${hy(h) + 28}, 260 60, 320 60`, HC(h));
+    wire(`d${h}`, `M 190 ${hy(h) + 64} C 260 ${hy(h) + 64}, 260 ${height - 118}, 320 ${height - 118}`, HC(h));
+  }
+  wire("imem", "M 540 60 L 880 60", "var(--if)");
+  wire("clint", `M 540 ${height - 128} C 590 ${height - 128}, 590 196, 640 196`, "var(--accent)");
+  wire("amo", `M 540 ${height - 108} C 590 ${height - 108}, 590 ${height - 70}, 640 ${height - 70}`, "var(--mem)");
+  wire("dmem", `M 860 ${height - 70} L 900 ${height - 70}`, "var(--mem)");
+  for (let h = 0; h < NH; h++) {
+    el("rect", { x: 16, y: hy(h), width: 174, height: hh, rx: 8, class: "box", stroke: HC(h), "stroke-width": 2 }, svg);
+    el("text", { x: 28, y: hy(h) + 20, class: "big", fill: HC(h) }, svg).textContent = `hart ${h}`;
+    T_[`hi${h}`] = el("text", { x: 28, y: hy(h) + 42, class: "txt" }, svg);
+    T_[`hd${h}`] = el("text", { x: 28, y: hy(h) + 62, class: "txt" }, svg);
+    T_[`hx${h}`] = el("text", { x: 28, y: hy(h) + 82, class: "lbl" }, svg);
+  }
+  const box = (x, y, w, h_, title) => {
+    const r = el("rect", { x, y, width: w, height: h_, rx: 8, class: "box" }, svg);
+    el("text", { x: x + 12, y: y + 20, class: "big" }, svg).textContent = title;
+    return r;
+  };
+  const B = {
+    ia: box(320, 16, 220, 96, "fetch arbiter"),
+    da: box(320, height - 160, 220, 96, "data arbiter"),
+    im: box(880, 16, 300, 70, "instruction memory"),
+    cl: box(640, 130, 260, 120, "CLINT 0x0200_0000"),
+    am: box(640, height - 110, 220, 96, "atomics unit"),
+    dm: box(900, height - 110, 280, 96, "data memory"),
+  };
+  const lines = (x, y, n, key, cls = "txt") => { for (let j = 0; j < n; j++) T_[`${key}${j}`] = el("text", { x, y: y + j * 19, class: cls }, svg); };
+  lines(332, 58, 3, "ia"); lines(332, height - 118, 3, "da"); lines(892, 58, 1, "im");
+  lines(652, 172, 4, "cl"); lines(652, height - 68, 3, "am"); lines(912, height - 68, 3, "dm");
+  socView = c => {
+    const s = SOC[c];
+    for (let h = 0; h < NH; h++) {
+      const hc = H[h].cycles[c];
+      T_[`hi${h}`].textContent = hc.f.req ? `fetch ${short(hc.f.req).slice(-8)}` : "fetch: -";
+      T_[`hd${h}`].textContent = hc.m ? fit(`${hc.m.kind} ${short(hc.m.addr).slice(-8)}`, 22) : "data: -";
+      T_[`hx${h}`].textContent = `retired ${hc.cnt[1]}`;
+      setWire(`i${h}`, s.i.grant === h ? 2 : (s.i.want[h] ? 1 : 0));
+      setWire(`d${h}`, s.d.grant === h ? 2 : (s.d.want[h] ? 1 : 0));
     }
-    h += "</tr>";
-  }
-  $("chart").innerHTML = h;
+    const who = (want, grant) => {
+      const w = want.map((v, h) => v ? h : -1).filter(h => h >= 0);
+      return w.length ? `asking: ${w.map(h => "hart " + h).join(", ")}` : "nobody asking";
+    };
+    T_.ia0.textContent = who(s.i.want, s.i.grant);
+    T_.ia1.textContent = s.i.grant != null ? `granted: hart ${s.i.grant}` : (s.i.want.some(v => v) ? "waiting for the port" : "");
+    T_.ia2.textContent = s.i.busy ? `in flight: hart ${s.i.own}` : "nothing in flight";
+    T_.da0.textContent = who(s.d.want, s.d.grant);
+    T_.da1.textContent = s.d.grant != null ? fit(`granted: hart ${s.d.grant}, ${s.d.kind}`, 28) : (s.d.offer != null ? `hart ${s.d.offer}: target busy` : "");
+    T_.da2.textContent = s.d.busy ? `in flight: hart ${s.d.own}` : "nothing in flight";
+    setWire("imem", s.i.grant != null ? 2 : 0);
+    T_.im0.textContent = s.i.grant != null ? `read ${short(s.i.addr)} for hart ${s.i.grant}` : (s.i.rsp ? "response" : "idle");
+    const toC = s.d.grant != null && s.d.to === "CLINT", toA = s.d.grant != null && s.d.to === "memory";
+    setWire("clint", toC ? 2 : 0); setWire("amo", toA ? 2 : 0);
+    T_.cl0.textContent = `mtime ${s.clint.mtime}`;
+    T_.cl1.textContent = "msip " + s.clint.msip.map((v, h) => `${h}:${v}`).join(" ") + "   mtip " + s.clint.mtip.map((v, h) => `${h}:${v}`).join(" ");
+    T_.cl2.textContent = fit("mtimecmp " + s.clint.cmp.map(v => v === "ffffffffffffffff" ? "off" : short(v)).join(", "), 34);
+    T_.cl3.textContent = toC ? fit(`${s.d.kind} ${short(s.d.addr)} (hart ${s.d.grant})`, 34) : "";
+    B.cl.classList.toggle("busy", toC);
+    T_.am0.textContent = fit(s.amo.st, 28);
+    T_.am1.textContent = fit("reserved: " + (s.amo.resv.map((v, h) => v ? `h${h} ${v.slice(-5)}` : null).filter(v => v).join(", ") || "none"), 28);
+    T_.am2.textContent = toA ? fit(`hart ${s.d.grant}: ${s.d.kind}`, 28) : "";
+    B.am.classList.toggle("busy", s.amo.st !== "idle" || toA);
+    setWire("dmem", s.mem && s.mem.ok ? 2 : (s.mem ? 1 : 0));
+    T_.dm0.textContent = s.mem ? `${s.mem.kind} ${short(s.mem.addr)}${s.mem.ok ? "" : " (not ready)"}` : "idle";
+    T_.dm1.textContent = s.mem && s.mem.kind === "store" ? `data ${short(s.mem.data)}` : "";
+    T_.dm2.textContent = s.mrsp != null ? `response ${short(s.mrsp)}` : "";
+  };
+  html("div", "legend", sec).innerHTML = "<span>thick wire: granted this cycle</span><span>dashed: asking, not granted</span>" +
+    "<span>an AMO is a read and a write in the atomics unit; nothing else gets the data port meanwhile</span>";
 }
 
-// ---- the side panels
+// ---------------------------------------------------------------- one pipeline per hart
+function hartView(hi) {
+  const C = H[hi].cycles, I = H[hi].inst;
+  const sec = html("section", "panel", $("left"));
+  const h2 = html("h2", null, sec, NH > 1 ? "" : "What every stage does in this cycle");
+  if (NH > 1) { const t = html("span", "tag", h2, `hart ${hi}`); t.style.background = HC(hi); html("span", null, h2, "pipeline"); }
+  const wrap = html("div", "scroll", sec);
+  const svg = el("svg", { viewBox: "0 0 1200 380", width: "100%", style: "min-width:820px", role: "img", "aria-label": `Pipeline of hart ${hi}` }, wrap);
+  const BX = [16, 252, 488, 724, 960], BW = 220, BY = 118, BH = 150, names = ["IF", "ID", "EX", "MEM", "WB"];
+  const box = [], ttl = [], line = [], W = {};
+  el("rect", { x: 16, y: 8, width: 220, height: 44, rx: 6, class: "box" }, svg);
+  el("text", { x: 26, y: 26, class: "lbl" }, svg).textContent = NH > 1 ? "instruction port (shared)" : "instruction memory";
+  const imemTxt = el("text", { x: 26, y: 43, class: "txt" }, svg);
+  el("rect", { x: 724, y: 8, width: 456, height: 44, rx: 6, class: "box" }, svg);
+  el("text", { x: 734, y: 26, class: "lbl" }, svg).textContent = NH > 1 ? "data port (shared: arbiter, CLINT, atomics unit)" : "data memory";
+  const dmemTxt = el("text", { x: 734, y: 43, class: "txt" }, svg);
+  el("rect", { x: 252, y: 324, width: 928, height: 44, rx: 6, class: "box" }, svg);
+  el("text", { x: 262, y: 342, class: "lbl" }, svg).textContent = "register file: ID reads, WB writes";
+  const rfTxt = el("text", { x: 262, y: 359, class: "txt" }, svg);
+  function wire(id, d, color) { W[id] = el("path", { d, class: "wire", "data-c": color }, svg); }
+  wire("ireq", "M 90 118 L 90 52", "var(--if)");
+  wire("irsp", "M 160 52 L 160 118", "var(--if)");
+  wire("dreq", "M 836 118 L 836 52", "var(--mem)");
+  wire("drsp", "M 1070 52 L 1070 118", "var(--wb)");
+  wire("rfr", "M 362 324 L 362 268", "var(--id)");
+  wire("rfw", "M 1070 268 L 1070 324", "var(--wb)");
+  wire("fmem", "M 834 268 C 834 300, 600 300, 600 268", "var(--mem)");
+  wire("fwb", "M 1040 268 C 1040 312, 640 312, 640 268", "var(--wb)");
+  wire("rex", "M 598 118 L 598 92 L 126 92 L 126 118", "var(--bad)");
+  wire("rwb", "M 1110 118 L 1110 74 L 60 74 L 60 118", "var(--bad)");
+  for (let k = 0; k < 4; k++) wire("adv" + k, `M ${BX[k] + BW} ${BY + 75} L ${BX[k + 1]} ${BY + 75}`, COLOR[names[k + 1]]);
+  const lab = {
+    ireq: el("text", { x: 96, y: 90, class: "lbl" }, svg), dreq: el("text", { x: 842, y: 70, class: "lbl" }, svg),
+    rfw: el("text", { x: 1076, y: 300, class: "lbl" }, svg), fwd: el("text", { x: 600, y: 316, class: "lbl", "text-anchor": "middle" }, svg),
+    rex: el("text", { x: 360, y: 88, class: "lbl", "text-anchor": "middle" }, svg), rwb: el("text", { x: 700, y: 70, class: "lbl", "text-anchor": "middle" }, svg),
+  };
+  for (let k = 0; k < 5; k++) {
+    box[k] = el("rect", { x: BX[k], y: BY, width: BW, height: BH, rx: 8, class: "box" }, svg);
+    el("rect", { x: BX[k], y: BY, width: 6, height: BH, fill: COLOR[names[k]] }, svg);
+    el("text", { x: BX[k] + 16, y: BY + 22, class: "big", fill: COLOR[names[k]] }, svg).textContent = names[k];
+    ttl[k] = el("text", { x: BX[k] + 60, y: BY + 22, class: "lbl" }, svg);
+    line[k] = [];
+    for (let j = 0; j < 5; j++) line[k][j] = el("text", { x: BX[k] + 16, y: BY + 46 + j * 19, class: j === 4 ? "why" : "txt" }, svg);
+  }
+  const setWire = (id, on) => { const w = W[id]; w.classList.toggle("on", !!on); w.style.stroke = on ? w.dataset.c : ""; };
+  if (NH === 1) html("div", "legend", sec).innerHTML =
+    '<span><i style="background:var(--if)"></i>IF fetch</span><span><i style="background:var(--id)"></i>ID decode</span>' +
+    '<span><i style="background:var(--ex)"></i>EX execute</span><span><i style="background:var(--mem)"></i>MEM data request</span>' +
+    '<span><i style="background:var(--wb)"></i>WB write back, commit</span><span>dashed box: the stage holds its instruction this cycle</span><span>thick wire: used this cycle</span>';
+  const chartSec = html("div", "scroll", sec); chartSec.style.marginTop = "10px";
+  const table = html("table", "chart", chartSec);
+  if (NH === 1) html("div", "legend", sec).innerHTML = "<span>striped: waiting in that stage</span><span>&#10003; committed</span><span>&#10007; flushed (wrong path)</span><span>! exception or interrupt taken</span>";
+
+  function chart(c) {
+    const lo = Math.max(0, c - 14), hi = Math.min(N - 1, c + 14);
+    const rows = [];
+    for (let k = 0; k < I.length; k++) {
+      const cells = I[k].cells; let any = false;
+      for (let x = lo; x <= hi && !any; x++) if (cells[x]) any = true;
+      if (any) rows.push(k);
+    }
+    const inFlight = C[c].i.filter(v => v != null);
+    const centre = inFlight.length ? inFlight[0] : (rows[0] || 0);
+    const shown = rows.filter(k => Math.abs(k - centre) <= (NH > 1 ? 6 : 9)).slice(0, NH > 1 ? 11 : 16);
+    let h = "<tr><th></th>";
+    for (let x = lo; x <= hi; x++) h += `<th class="${x === c ? "now" : ""}">${x}</th>`;
+    h += "</tr>";
+    for (const k of shown) {
+      const it = I[k], end = it.end;
+      h += `<tr class="${end[0] === "flush" ? "flushed" : ""}"><td class="name" title="${it.pc}: ${it.text}">${it.pc.slice(-5)} ${it.text}</td>`;
+      for (let x = lo; x <= hi; x++) {
+        const v = it.cells[x], now = x === c ? " now" : "";
+        if (v) {
+          const st = v.endsWith("*"), s = v.replace("*", "");
+          h += `<td class="s${st ? " st" : ""}${now}" style="background-color:${COLOR[s]}">${s}</td>`;
+        } else if (x === end[1] + 1) {
+          h += `<td class="end${now}">${{ commit: "&#10003;", flush: "&#10007;", trap: "!", irq: "!" }[end[0]]}</td>`;
+        } else h += `<td class="${now.trim()}"></td>`;
+      }
+      h += "</tr>";
+    }
+    table.innerHTML = h;
+  }
+
+  const CAUSE = { 0: "misaligned fetch", 2: "illegal instruction", 3: "breakpoint", 4: "misaligned load", 6: "misaligned store/AMO", 11: "ECALL" };
+  const ICAUSE = { 3: "software", 7: "timer", 11: "external" };
+  return function render(c) {
+    const s = C[c], f = s.f, x = s.x;
+    ttl[0].textContent = f.q ? `queue: ${f.q}` : "queue empty";
+    line[0][0].textContent = `next pc ${short(f.pc)}`;
+    line[0][1].textContent = f.req ? `request ${short(f.req)}${f.acc ? "" : " (not granted)"}` : "no request";
+    line[0][2].textContent = f.out ? `waiting for ${short(f.out)}${f.drop ? " (to drop)" : ""}` : "";
+    line[0][3].textContent = f.rsp ? (f.drop ? "response dropped" : "response into the queue") : "";
+    line[0][4].textContent = "";
+    box[0].classList.toggle("busy", !!(f.req || f.out));
+    setWire("ireq", f.req && f.acc); setWire("irsp", f.rsp && !f.drop);
+    lab.ireq.textContent = f.req ? short(f.req).slice(-6) : "";
+    imemTxt.textContent = f.req ? `read ${short(f.req)}${f.acc ? "" : " (waiting)"}` : (f.rsp ? "response" : "idle");
+    for (let k = 0; k < 4; k++) {
+      const stage = STAGES[k], idx = s.i[k], b = k + 1, L = line[b];
+      const it = idx != null ? I[idx] : null;
+      box[b].classList.toggle("busy", !!it);
+      box[b].classList.toggle("stall", !!s.why[stage]);
+      ttl[b].textContent = it ? it.pc : "bubble";
+      L[0].textContent = it ? fit(it.text) : "";
+      L[1].textContent = ""; L[2].textContent = ""; L[3].textContent = "";
+      L[4].textContent = s.why[stage] ? fit(s.why[stage], 31) : "";
+      if (it) box[b].setAttribute("stroke", COLOR[names[b]]); else box[b].removeAttribute("stroke");
+    }
+    if (s.i[1] != null) {
+      const src = (r, v, fw) => fw ? `x${r} ${fw === "RF" ? "from RF" : "<- " + fw} ${short(v).slice(-8)}` : "";
+      line[2][1].textContent = fit(src(x.ra, x.a, x.fa), 30);
+      line[2][2].textContent = fit(src(x.rb, x.b, x.fb), 30);
+      line[2][3].textContent = x.md ? "M unit" : `result ${short(x.r).slice(-12)}`;
+    }
+    setWire("fmem", x.fa === "MEM" || x.fb === "MEM");
+    setWire("fwb", x.fa === "WB" || x.fb === "WB");
+    lab.fwd.textContent = [x.fa, x.fb].some(v => v === "MEM" || v === "WB") ? "forwarding into EX" : "";
+    const m = s.m;
+    if (m) {
+      line[3][1].textContent = `${m.kind} ${short(m.addr)}`;
+      line[3][2].textContent = m.kind !== "load" ? `data ${short(m.data).slice(-12)}` : "";
+      line[3][3].textContent = m.ok ? "accepted" : (NH > 1 ? "waiting for the port" : "port not ready");
+    }
+    setWire("dreq", m && m.ok);
+    lab.dreq.textContent = m ? `${m.kind} ${short(m.addr).slice(-8)}` : "";
+    dmemTxt.textContent = m ? `${m.kind} ${short(m.addr)}${m.kind !== "load" ? " data " + short(m.data) : ""}${m.ok ? "" : " (waiting)"}`
+                            : (s.rsp != null ? `response ${short(s.rsp)}` : "idle");
+    setWire("drsp", s.rsp != null);
+    if (s.rsp != null) line[4][1].textContent = `response ${short(s.rsp).slice(-12)}`;
+    if (s.w) line[4][2].textContent = fit(`x${s.w[0]} <- ${short(s.w[1])}`, 30);
+    if (s.exc) line[4][3].textContent = fit(s.exc.irq ? `${ICAUSE[s.exc.cause] || s.exc.cause} interrupt` : (CAUSE[s.exc.cause] || `cause ${s.exc.cause}`), 30);
+    else if (s.i[3] != null && !s.why.wb) line[4][3].textContent = "commits";
+    setWire("rfw", s.w); lab.rfw.textContent = s.w ? `x${s.w[0]}` : "";
+    setWire("rfr", s.i[0] != null);
+    rfTxt.textContent = s.w ? `write x${s.w[0]} (${ABI[s.w[0]]}) = ${short(s.w[1])}` : "no write";
+    const next = c + 1 < N ? C[c + 1] : null;
+    for (let k = 0; k < 4; k++)
+      setWire("adv" + k, k === 0 ? (f.rsp && !f.drop) : (next && s.i[k - 1] != null && next.i[k] === s.i[k - 1]));
+    setWire("rex", s.br.ex); lab.rex.textContent = s.br.ex ? `branch/jump: fetch ${short(s.br.ex)}` : "";
+    setWire("rwb", s.br.wb); lab.rwb.textContent = s.br.wb ? `trap, MRET or FENCE.I: fetch ${short(s.br.wb)}` : "";
+    chart(c);
+  };
+}
+const views = H.map((_, h) => hartView(h));
+
+// ---------------------------------------------------------------- side panels
+let selHart = 0;
+if (NH > 1) {
+  for (let h = 0; h < NH; h++) {
+    const b = html("button", null, $("picker"), `hart ${h}`);
+    b.style.color = HC(h);
+    b.onclick = () => { selHart = h; render(cur); };
+  }
+} else $("picker").hidden = true;
 const regEls = [];
 for (let r = 0; r < 32; r++) {
-  const d = document.createElement("div"); d.className = "reg";
-  d.innerHTML = `<span>x${r} ${ABI[r]}</span><span></span>`;
-  $("regs").appendChild(d); regEls.push(d);
+  const d = html("div", "reg", $("regs"));
+  d.innerHTML = `<span>x${r} ${ABI[r]}</span><span></span>`; regEls.push(d);
 }
 const listEls = new Map();
 {
@@ -326,90 +479,28 @@ const listEls = new Map();
   }
   $("listing").appendChild(frag);
 }
-const CAUSE = { 0: "misaligned fetch", 2: "illegal instruction", 3: "breakpoint", 4: "misaligned load", 6: "misaligned store/AMO", 11: "ECALL" };
-const ICAUSE = { 3: "software", 7: "timer", 11: "external" };
+if (SOC) $("memtitle").textContent = "Data port traffic (all harts)";
+
+function counters(c) {
+  let h = `<div><small>cycle</small><strong>${c}</strong></div>`;
+  for (let k = 0; k < NH; k++) {
+    const cnt = H[k].cycles[c].cnt;
+    h += `<div><small>${NH > 1 ? "hart " + k + " " : ""}retired</small><strong style="color:${NH > 1 ? HC(k) : "inherit"}">${cnt[1]}</strong></div>`;
+    h += `<div><small>CPI</small><strong>${cnt[1] ? (cnt[0] / cnt[1]).toFixed(2) : "-"}</strong></div>`;
+  }
+  $("counters").innerHTML = h;
+}
 
 let cur = 0;
 function render(c) {
   cur = c = Math.max(0, Math.min(N - 1, c));
-  const s = C[c];
-  $("cyc").textContent = c; $("scrub").value = c; $("goto").value = c;
-  $("ret").textContent = s.cnt[1];
-  $("cpi").textContent = s.cnt[1] ? (s.cnt[0] / s.cnt[1]).toFixed(3) : "-";
-
-  // IF
-  const f = s.f;
-  ttl[0].textContent = f.q ? `queue: ${f.q}` : "queue empty";
-  line[0][0].textContent = `next pc ${short(f.pc)}`;
-  line[0][1].textContent = f.req ? `request ${short(f.req)}${f.acc ? "" : " (not ready)"}` : "no request";
-  line[0][2].textContent = f.out ? `waiting for ${short(f.out)}${f.drop ? " (to drop)" : ""}` : "";
-  line[0][3].textContent = f.rsp ? (f.drop ? "response dropped" : "response into the queue") : "";
-  line[0][4].textContent = "";
-  box[0].classList.toggle("busy", !!(f.req || f.out));
-  setWire("ireq", f.req); setWire("irsp", f.rsp && !f.drop);
-  lab.ireq.textContent = f.req ? short(f.req).slice(-6) : "";
-  imemTxt.textContent = f.req ? `read ${short(f.req)}` : (f.rsp ? "response" : "idle");
-
-  // ID .. WB
-  for (let k = 0; k < 4; k++) {
-    const stage = STAGES[k], idx = s.i[k], b = k + 1, L = line[b];
-    const it = idx != null ? I[idx] : null;
-    box[b].classList.toggle("busy", !!it);
-    box[b].classList.toggle("stall", !!s.why[stage]);
-    ttl[b].textContent = it ? it.pc : "bubble";
-    L[0].textContent = it ? fit(it.text) : "";
-    L[1].textContent = ""; L[2].textContent = ""; L[3].textContent = "";
-    L[4].textContent = s.why[stage] ? fit(s.why[stage], 31) : "";
-    for (let j = 0; j < 5; j++) L[j].setAttribute("title", "");
-    if (it) box[b].setAttribute("stroke", COLOR[names[b]]); else box[b].removeAttribute("stroke");
-  }
-  // EX details
-  const x = s.x;
-  if (s.i[1] != null) {
-    const src = (r, v, fwd) => fwd ? `x${r} ${fwd === "RF" ? "from RF" : "<- " + fwd} ${short(v).slice(-8)}` : "";
-    line[2][1].textContent = fit(src(x.ra, x.a, x.fa), 30);
-    line[2][2].textContent = fit(src(x.rb, x.b, x.fb), 30);
-    line[2][3].textContent = x.md ? "M unit" : `result ${short(x.r).slice(-12)}`;
-  }
-  setWire("fmem", x.fa === "MEM" || x.fb === "MEM");
-  setWire("fwb", x.fa === "WB" || x.fb === "WB");
-  lab.fwd.textContent = [x.fa, x.fb].some(v => v === "MEM" || v === "WB") ? "forwarding into EX" : "";
-  // MEM
-  const m = s.m;
-  if (m) {
-    line[3][1].textContent = `${m.kind} ${short(m.addr)}`;
-    line[3][2].textContent = m.kind !== "load" ? `data ${short(m.data).slice(-12)}` : "";
-    line[3][3].textContent = m.ok ? "accepted" : "port not ready";
-  }
-  setWire("dreq", m && m.ok);
-  lab.dreq.textContent = m ? `${m.kind} ${short(m.addr).slice(-8)}` : "";
-  dmemTxt.textContent = m ? `${m.kind} ${short(m.addr)}${m.kind !== "load" ? " data " + short(m.data) : ""}`
-                          : (s.rsp != null ? `response ${short(s.rsp)}` : "idle");
-  // WB
-  setWire("drsp", s.rsp != null);
-  if (s.rsp != null) line[4][1].textContent = `response ${short(s.rsp).slice(-12)}`;
-  if (s.w) line[4][2].textContent = fit(`x${s.w[0]} <- ${short(s.w[1])}`, 30);
-  if (s.exc) {
-    const cause = s.exc.irq ? `${ICAUSE[s.exc.cause] || s.exc.cause} interrupt` : (CAUSE[s.exc.cause] || `cause ${s.exc.cause}`);
-    line[4][3].textContent = fit(cause, 30);
-  } else if (s.i[3] != null && !s.why.wb) line[4][3].textContent = "commits";
-  setWire("rfw", s.w); lab.rfw.textContent = s.w ? `x${s.w[0]}` : "";
-  setWire("rfr", s.i[0] != null);
-  rfTxt.textContent = s.w ? `write x${s.w[0]} (${ABI[s.w[0]]}) = ${short(s.w[1])}` : "no write";
-  // advance wires: a stage hands its instruction on
-  const next = c + 1 < N ? C[c + 1] : null;
-  for (let k = 0; k < 4; k++) {
-    let on = false;
-    if (k === 0) on = f.rsp && !f.drop;
-    else on = next && s.i[k - 1] != null && next.i[k] === s.i[k - 1];
-    setWire("adv" + k, on);
-  }
-  // redirects
-  setWire("rex", s.br.ex); lab.rex.textContent = s.br.ex ? `branch/jump: fetch ${short(s.br.ex)}` : "";
-  setWire("rwb", s.br.wb); lab.rwb.textContent = s.br.wb ? `trap, MRET or FENCE.I: fetch ${short(s.br.wb)}` : "";
-
-  // register file
-  const regs = regsAt(c);
+  $("scrub").value = c; $("goto").value = c;
+  counters(c);
+  if (socView) socView(c);
+  views.forEach(v => v(c));
+  // the selected hart: registers and CSRs
+  [...$("picker").children].forEach((b, h) => b.classList.toggle("sel", h === selHart));
+  const s = H[selHart].cycles[c], x = s.x, regs = regsAt(selHart, c);
   const reading = new Set();
   if (s.i[1] != null) { if (x.fa) reading.add(x.ra); if (x.fb) reading.add(x.rb); }
   for (let r = 0; r < 32; r++) {
@@ -418,44 +509,47 @@ function render(c) {
     regEls[r].classList.toggle("w", !!(s.w && s.w[0] === r));
     regEls[r].classList.toggle("r", reading.has(r));
   }
-  $("regnote").textContent = (s.w ? `Highlighted: written at the end of this cycle (x${s.w[0]}). ` : "") +
+  $("regnote").textContent = (NH > 1 ? `Hart ${selHart}. ` : "") + (s.w ? `Highlighted: written at the end of this cycle (x${s.w[0]}). ` : "") +
     "A bar on the left: read by the instruction in EX. ? = not written since reset (crt0 clears them).";
-
-  // CSRs and lines
-  $("irqs").innerHTML = ["MSIP software", "MTIP timer", "MEIP external"].map((n, k) =>
-    `<span class="${s.irq[k] ? "on" : ""}">${n}</span>`).join("");
-  const prevCsr = c ? C[c - 1].csr : s.csr;
+  $("irqs").innerHTML = ["MSIP software", "MTIP timer", "MEIP external"].map((n, k) => `<span class="${s.irq[k] ? "on" : ""}">${n}</span>`).join("");
+  const prev = c ? H[selHart].cycles[c - 1].csr : s.csr;
   $("csrs").innerHTML = Object.entries(s.csr).map(([k, v]) => {
     const show = (k === "mie" || k === "mip") ? `MEI ${v >> 2 & 1} MTI ${v >> 1 & 1} MSI ${v & 1}` : (typeof v === "string" || v == null ? short(v) : v);
-    return `<span>${k}</span><span class="${prevCsr[k] !== v ? "chg" : ""}">${show}</span>`;
+    return `<span>${k}</span><span class="${prev[k] !== v ? "chg" : ""}">${show}</span>`;
   }).join("");
-
-  // memory traffic: accepted data requests up to this cycle
+  // traffic
   const log = [];
-  for (let k = c; k >= 0 && log.length < 14; k--) {
-    const mm = C[k].m;
-    if (mm && mm.ok) log.push(`<div class="${k === c ? "now" : ""}">${String(k).padStart(5)}  ${mm.kind.padEnd(9)} ${short(mm.addr)}${mm.kind !== "load" ? " " + short(mm.data) : ""}</div>`);
+  for (let k = c; k >= 0 && log.length < 16; k--) {
+    if (SOC) {
+      const d = SOC[k].d;
+      if (d.grant != null) log.push(`<div class="${k === c ? "now" : ""}">${String(k).padStart(5)}  <b style="color:${HC(d.grant)}">h${d.grant}</b> ${d.kind.padEnd(9)} ${short(d.addr)}${d.to === "CLINT" ? "  CLINT" : ""}</div>`);
+    } else {
+      const mm = H[0].cycles[k].m;
+      if (mm && mm.ok) log.push(`<div class="${k === c ? "now" : ""}">${String(k).padStart(5)}  ${mm.kind.padEnd(9)} ${short(mm.addr)}${mm.kind !== "load" ? " " + short(mm.data) : ""}</div>`);
+    }
   }
   $("memlog").innerHTML = log.join("") || '<div class="note">no data access yet</div>';
-
-  // listing chips
+  // listing chips: every hart's stages
   for (const d of listEls.values()) d.querySelector(".chips").innerHTML = "";
-  const marks = [["IF", f.req], ["ID", s.i[0] != null ? I[s.i[0]].pc : null], ["EX", s.i[1] != null ? I[s.i[1]].pc : null],
-                 ["MEM", s.i[2] != null ? I[s.i[2]].pc : null], ["WB", s.i[3] != null ? I[s.i[3]].pc : null]];
-  for (const [n, pc] of marks) {
-    if (!pc) continue;
-    const d = listEls.get(pc); if (!d) continue;
-    d.querySelector(".chips").insertAdjacentHTML("beforeend", `<span class="chip" style="background:${COLOR[n]}">${n}</span>`);
+  let focus = null;
+  for (let h = 0; h < NH; h++) {
+    const hc = H[h].cycles[c], I = H[h].inst;
+    const marks = [["IF", hc.f.req], ...STAGES.map((st, k) => [st.toUpperCase(), hc.i[k] != null ? I[hc.i[k]].pc : null])];
+    for (const [n, pc] of marks) {
+      if (!pc) continue;
+      const d = listEls.get(pc); if (!d) continue;
+      d.querySelector(".chips").insertAdjacentHTML("beforeend",
+        `<span class="chip" style="background:${COLOR[n]}${NH > 1 ? ";box-shadow:inset 0 -3px 0 " + HC(h) : ""}">${n}${NH > 1 ? h : ""}</span>`);
+    }
+    if (h === selHart) focus = listEls.get(marks[2][1] || marks[1][1] || hc.f.pc);
   }
-  const focus = listEls.get(marks[2][1] || marks[1][1] || f.pc);
   if (focus) {
-    const box_ = $("listing"), top = focus.offsetTop - box_.offsetTop;
-    if (top < box_.scrollTop + 40 || top > box_.scrollTop + box_.clientHeight - 60) box_.scrollTop = top - box_.clientHeight / 2;
+    const b = $("listing"), top = focus.offsetTop - b.offsetTop;
+    if (top < b.scrollTop + 40 || top > b.scrollTop + b.clientHeight - 60) b.scrollTop = top - b.clientHeight / 2;
   }
-  chart(c);
 }
 
-// ---- controls
+// ---------------------------------------------------------------- controls
 let timer = null;
 function play(on) {
   if (timer) { clearInterval(timer); timer = null; }

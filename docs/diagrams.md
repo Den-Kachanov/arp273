@@ -15,6 +15,17 @@ blocks (width in bits) and the port groups on the edges. The areas use two state
 
 ![Floorplan estimate of the pipelined core](img/generated/core_pipe_floorplan.svg)
 
+## SoC: floorplan estimate
+
+The SoC of [ADR 021](adr/021-soc-without-caches.md): two Sol cores, the fetch and data arbiters, the atomics
+unit and the CLINT, with the same method and assumptions as above. The cores are almost all of it; the parts
+they share sit between them, next to the widest buses (each core's data port to the data arbiter). The cores
+are opened (`floorplan.py --nest`): translucent, with their own parts placed inside each by the same
+annealing (register file, the pipeline's own logic, multiplier/divider, CSRs, ...), so the two can differ.
+There are no caches yet: with them the picture changes (ADR 019).
+
+![Floorplan estimate of the SoC](img/generated/soc_floorplan.svg)
+
 ## Pipelined core: gate map
 
 Every gate and flip-flop of the pipelined core is one square, grouped by module, all at the same scale: where
