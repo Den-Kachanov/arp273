@@ -1,9 +1,13 @@
 # SPDX-License-Identifier: CERN-OHL-S-2.0
 # SPDX-FileCopyrightText: 2026 Denys Kachanov
-"""Mutants of rtl/cache/l2_bank.sv for tb/unit/test_l2_bank.py (see scripts/mutate.py)"""
+"""Mutants of rtl/cache/l2_bank.sv for tb/unit/test_l2_bank.py and the coherence tester (see scripts/mutate.py)
+
+The last mutants change only what several real L1Ds can see (plan 4.2); every mutant is also killed by
+tb/unit/test_coherence.py alone (`mutate.py l2_bank --tests tb/unit/test_coherence.py`).
+"""
 
 RTL = "rtl/cache/l2_bank.sv"
-TEST = "tb/unit/test_l2_bank.py"
+TEST = ["tb/unit/test_l2_bank.py", "tb/unit/test_coherence.py"]
 
 MUTANTS = [
     ("a memory read while the last answer waits to be written",
@@ -48,4 +52,11 @@ MUTANTS = [
      "need_wr[i] = t_hasway_q[i];"),
     ("fill not counted as one read", "perf_q.mem_reads <= perf_q.mem_reads + 64'd1;",
      "perf_q.mem_reads <= perf_q.mem_reads + 64'd2;"),
+    # several agents (plan 4.2)
+    ("PutS clears the sharer bit of the wrong agent",
+     "gnt_q.op <= soc_pkg::GNT_PUT_ACK;\n\t\t\t\t\t\t\t\tif (t_hasway_q[act_e_i]) begin\n\t\t\t\t\t\t\t\t\tsh_q[x] <= sh_q[x] & ~onehot(src);",
+     "gnt_q.op <= soc_pkg::GNT_PUT_ACK;\n\t\t\t\t\t\t\t\tif (t_hasway_q[act_e_i]) begin\n\t\t\t\t\t\t\t\t\tsh_q[x] <= sh_q[x] & ~onehot(src ^ 1);"),
+    ("GetM recall sent to the requester instead of the owner",
+     "soc_pkg::REQ_GETM: if (st_q[dx] == D_M && own_q[dx] != dsrc) begin\n\t\t\t\td_send = onehot(own_q[dx]);",
+     "soc_pkg::REQ_GETM: if (st_q[dx] == D_M && own_q[dx] != dsrc) begin\n\t\t\t\td_send = onehot(dsrc);"),
 ]

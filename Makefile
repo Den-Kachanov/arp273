@@ -15,7 +15,7 @@ MOD_SRC := $(shell grep -l '^[[:space:]]*module[[:space:]]' $(sort $(wildcard $(
 XLENS   := 64 32
 VLINT   := verilator --lint-only -Wall
 
-.PHONY: help lint struct unit synth sim compare pipeview socview regress irq smp fuzz release-check riscv-tests coremark bench energy area schematics schematics-all floorplan docs-img mutate spdx clean
+.PHONY: help lint struct unit synth sim compare pipeview socview regress irq smp litmus fuzz release-check riscv-tests coremark bench energy area schematics schematics-all floorplan docs-img mutate spdx clean
 
 help:
 	@echo "make lint            lint every module for XLEN = 64 and 32"
@@ -30,7 +30,8 @@ help:
 	@echo "make release-check   the release build of the pipeline (DEBUG = 0) behaves like the debug build"
 	@echo "make pipeview PROG=fib  interactive cycle-by-cycle view of the pipeline: build/pipeview/<PROG>.html"
 	@echo "make socview PROG=counter  the viewer for the SoC (sw/smp programs): every hart, arbiters, atomics, CLINT"
-	@echo "make smp             programs for several harts (sw/smp) on the SoC (NHARTS=2) and on Spike"
+	@echo "make smp             programs for several harts (sw/smp) on the cached SoC and on Spike (NHARTS=2|4, SOC=flat)"
+	@echo "make litmus          litmus tests (sw/litmus) on the SoC: MP, SB, LB, CoRR, IRIW (NHARTS=4), MP over an IPI; ITER=1000"
 	@echo "make irq             programs with interrupts (sw/irq) on the pipelined core and on Spike: exit code 0"
 	@echo "make riscv-tests     riscv-tests rv64ui-p, rv64um-p, rv64ua-p, rv64mi-p on the pipelined core (git submodule third_party/riscv-tests)"
 	@echo "make coremark        CoreMark/MHz on the pipelined core, release build (git submodule third_party/coremark; CM_ITER=10)"
@@ -218,11 +219,11 @@ pipeview: $(TRACE_SIM) $(BUILD)/$(PROG).bin
 	  $(if $(PARAMS),--params "$(PARAMS)") --out $(BUILD)/pipeview/$(PROG).html
 
 # the SoCs: rtl/soc/soc_flat.sv (ADR 021, no caches: the reference) with tb/soc/flat.cpp, and rtl/soc/soc_top.sv
-# (ADR 022: L1I, L1D, crossbar, L2 bank) with tb/soc/main.cpp. SOC=flat (default for smp and socview) or
-# SOC=cached picks the one `make smp` and `make socview` run; CORE=soc runs the cached SoC with one hart for
-# sim, compare, regress, fuzz, riscv-tests and coremark
+# (ADR 022: L1I, L1D, crossbar, L2 bank) with tb/soc/main.cpp. SOC=cached (default) or SOC=flat picks the
+# one `make smp` runs (`make socview` shows soc_flat); CORE=soc runs the cached SoC with one hart for sim,
+# compare, regress, fuzz, riscv-tests and coremark
 NHARTS  ?= 2
-SOC     ?= flat
+SOC     ?= cached
 SOC_SRC := $(sort $(wildcard rtl/soc/*.sv rtl/cache/*.sv))
 SOC_HDR := tb/soc/harness.h
 FLAT_SIM  := $(BUILD)/soc_flat_n$(NHARTS)$(PTAG)_sim
@@ -254,22 +255,51 @@ socview: $(SOC_TRACE_SIM) $(BUILD)/$(PROG).bin
 
 # programs for several harts (sw/smp, crt0 with -DSMP): on the SoC and on spike -p<NHARTS>, both must
 # exit with 0; programs whose harts do not race (sw/smp/*.c with "race-free" in the first lines) are
-# also compared with Spike hart by hart
+# also compared with Spike hart by hart. Each NHARTS gets its own builds of the programs (-DHARTS)
 PROGS_SMP := $(basename $(notdir $(wildcard sw/smp/*.c)))
+SMP_DIR   := $(BUILD)/smp_n$(NHARTS)
+.PRECIOUS: $(SMP_DIR)/%.elf
+$(SMP_DIR)/%.elf: sw/smp/%.c sw/crt0.S sw/link.ld
+	@mkdir -p $(SMP_DIR)
+	$(CC) $(CFLAGS) -DSMP -DHARTS=$(NHARTS) -Wl,--no-warn-rwx-segments -T sw/link.ld sw/crt0.S $< -o $@
+	$(CROSS)objdump -d $@ > $(SMP_DIR)/$*.dis
 smp: $(SOC_SIM)
+	@echo "== smp on $(if $(filter cached,$(SOC)),soc_top (caches),soc_flat), $(NHARTS) harts"
 	@for p in $(PROGS_SMP); do \
-	  $(MAKE) --no-print-directory -s $(BUILD)/$$p.bin >/dev/null || exit 1; \
-	  th=$$($(CROSS)nm $(BUILD)/$$p.elf | awk '$$3=="tohost"{print $$1}'); \
-	  TRAP_STOP=0 $(SOC_SIM) $(BUILD)/$$p.bin $(BUILD)/$$p.soc.log $$th 20000000 > $(BUILD)/$$p.smp.out 2>&1; c=$$?; \
-	  $(SPIKE) -p$(NHARTS) --isa=rv64ima -m0x80000000:0x100000 --log-commits $(BUILD)/$$p.elf 2> $(BUILD)/$$p.spike.log; s=$$?; \
-	  if [ $$c -ne 0 ] || [ $$s -ne 0 ]; then echo "  FAIL  $$p: SoC $$c, Spike $$s"; tail -4 $(BUILD)/$$p.smp.out; exit 1; fi; \
+	  $(MAKE) --no-print-directory -s $(SMP_DIR)/$$p.bin >/dev/null || exit 1; \
+	  b=$(SMP_DIR)/$$p; th=$$($(CROSS)nm $$b.elf | awk '$$3=="tohost"{print $$1}'); \
+	  TRAP_STOP=0 $(SOC_SIM) $$b.bin $$b.soc.log $$th 50000000 > $$b.smp.out 2>&1; c=$$?; \
+	  $(SPIKE) -p$(NHARTS) --isa=rv64ima -m0x80000000:0x100000 --log-commits $$b.elf 2> $$b.spike.log; s=$$?; \
+	  if [ $$c -ne 0 ] || [ $$s -ne 0 ]; then echo "  FAIL  $$p: SoC $$c, Spike $$s"; tail -4 $$b.smp.out; exit 1; fi; \
 	  cmp=""; if head -5 sw/smp/$$p.c | grep -q race-free; then \
 	    for h in $$(seq 0 $$(($(NHARTS) - 1))); do \
-	      $(PYTHON) scripts/compare.py $(BUILD)/$$p.soc.log $(BUILD)/$$p.spike.log --hart $$h > $(BUILD)/$$p.cmp$$h.log || \
-	        { echo "  FAIL  $$p: hart $$h differs from Spike"; cat $(BUILD)/$$p.cmp$$h.log; exit 1; }; \
-	      cmp="$$cmp, hart $$h: $$(tail -1 $(BUILD)/$$p.cmp$$h.log | sed 's/compare: //')"; done; fi; \
-	  echo "  pass  $$p: $$(grep -E '^hart 0' $(BUILD)/$$p.smp.out)$$cmp"; \
+	      $(PYTHON) scripts/compare.py $$b.soc.log $$b.spike.log --hart $$h > $$b.cmp$$h.log || \
+	        { echo "  FAIL  $$p: hart $$h differs from Spike"; cat $$b.cmp$$h.log; exit 1; }; \
+	      cmp="$$cmp, hart $$h: $$(tail -1 $$b.cmp$$h.log | sed 's/compare: //')"; done; fi; \
+	  echo "  pass  $$p: $$(grep -E '^hart 0' $$b.smp.out)$$cmp"; \
 	done; echo "smp: OK"
+
+# litmus tests (sw/litmus, plan 4.2): ITER rounds each on the SoC; every test prints the count of each outcome
+# and exits with the number of forbidden ones (litmus.h has the table); iriw needs NHARTS=4
+LITMUS    := mp mp_fence sb sb_fence lb corr mp_ipi iriw
+ITER      ?= 1000
+LIT_DIR   := $(BUILD)/litmus_n$(NHARTS)_i$(ITER)
+.PRECIOUS: $(LIT_DIR)/%.elf
+$(LIT_DIR)/%.elf: sw/litmus/%.c sw/litmus/litmus.h sw/litmus/litmus_main.h sw/lib/printf.c sw/crt0.S sw/link.ld
+	@mkdir -p $(LIT_DIR)
+	$(CC) $(CFLAGS) -DSMP -DHARTS=$(NHARTS) -DITER=$(ITER) -Wl,--no-warn-rwx-segments -T sw/link.ld \
+	  sw/crt0.S $< sw/lib/printf.c -o $@
+	$(CROSS)objdump -d $@ > $(LIT_DIR)/$*.dis
+litmus: $(SOC_SIM)
+	@echo "== litmus on $(if $(filter cached,$(SOC)),soc_top (caches),soc_flat), $(NHARTS) harts, $(ITER) rounds"
+	@for p in $(LITMUS); do \
+	  if [ $$p = iriw ] && [ $(NHARTS) -lt 4 ]; then echo "  skip  iriw (NHARTS=4)"; continue; fi; \
+	  $(MAKE) --no-print-directory -s $(LIT_DIR)/$$p.bin >/dev/null || exit 1; \
+	  b=$(LIT_DIR)/$$p; th=$$($(CROSS)nm $$b.elf | awk '$$3=="tohost"{print $$1}'); \
+	  TRAP_STOP=0 $(SOC_SIM) $$b.bin /dev/null $$th 400000000 > $$b.out 2>&1; c=$$?; \
+	  grep -E '^  (allowed|forbidden)' $$b.out | sed "s/^/  $$p/"; \
+	  if [ $$c -ne 0 ]; then echo "  FAIL  $$p: exit $$c"; tail -3 $$b.out; exit 1; fi; \
+	done; echo "litmus: OK"
 
 # the release build of the pipeline (DEBUG = 0): no commit trace
 $(REL_SIM): $(PKG_SRC) $(CORE_SRC) tb/core/main.cpp

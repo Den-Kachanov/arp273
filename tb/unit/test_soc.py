@@ -117,25 +117,35 @@ def regs(trace):
 MEMS = ((0.0, 1), (0.3, 2), (0.5, 3))
 
 
-@cocotb.test()
-async def test_harts_and_shared_counter(dut):
+# The two-hart cases: each returns the program and a check of (traces, trap pc of hart 0); the cached SoC
+# runs the same cases (test_soc_cached.py)
+
+def case_shared_counter():
     """mhartid differs; both harts add to one word with AMOADD 20 times each, in parallel"""
     w = common.xlen() // 8
     loop = [asm.addi(5, 0, 20), asm.addi(6, 0, 1),
             asm.amo("add", "w", 0, 6, 30), asm.addi(5, 5, -1), asm.bne(5, 0, -8)]
     hart0 = loop + [asm.addi(7, 30, w)] + [asm.lw(8, 0, 7), asm.beq(8, 0, -4)] + [asm.lw(9, 0, 30)]
     hart1 = loop + [asm.addi(7, 30, w), asm.addi(8, 0, 1), asm.sw(8, 0, 7)]
-    prog = program(hart0, hart1)
-    for stall, seed in MEMS:
-        mem, traces, trap = await run_soc(dut, prog, stall, seed)
+
+    def check(traces, trap):
         assert trap == BASE + 4 * (4 + len(hart0)), f"hart 0 must end at its EBREAK, not {trap:#x}"
         assert regs(traces[0])[1] == 0 and regs(traces[1])[1] == 1, "mhartid"
-        assert regs(traces[0])[9] == 40, f"counter {regs(traces[0])[9]} (stall {stall})"
-        assert mem.read(BASE + DATA, 4) == 40
+        assert regs(traces[0])[9] == 40, f"counter {regs(traces[0])[9]}"
+    return program(hart0, hart1), check
 
 
 @cocotb.test()
-async def test_reservation_lost_to_the_other_hart(dut):
+async def test_harts_and_shared_counter(dut):
+    """mhartid differs; both harts add to one word with AMOADD 20 times each, in parallel"""
+    prog, check = case_shared_counter()
+    for stall, seed in MEMS:
+        mem, traces, trap = await run_soc(dut, prog, stall, seed)
+        check(traces, trap)
+        assert mem.read(BASE + DATA, 4) == 40
+
+
+def case_reservation():
     """Hart 1 reserves a word with LR; hart 0 stores to it; hart 1's SC must fail. Then a fresh LR/SC succeeds"""
     w = common.xlen() // 8
     # flags: DATA + w (hart 1 has its reservation), DATA + 2w (hart 0 has stored), DATA + 3w (SC results)
@@ -150,15 +160,24 @@ async def test_reservation_lost_to_the_other_hart(dut):
              asm.addi(12, 0, 5), asm.sw(12, 0, 30), asm.addi(6, 0, 1), asm.sw(6, 0, 8),
              asm.addi(13, 0, 2), asm.lw(11, 0, 7), asm.bne(11, 13, -4),    # wait for hart 1 to finish
              asm.lw(16, 0, 9), asm.lw(17, 4, 9), asm.lw(18, 0, 30)]
-    for stall, seed in MEMS:
-        _, traces, _ = await run_soc(dut, program(hart0, hart1), stall, seed)
+
+    def check(traces, trap):
         r = regs(traces[0])
-        assert r[16] == 1, f"the SC after the other hart's store must fail (stall {stall})"
+        assert r[16] == 1, "the SC after the other hart's store must fail"
         assert r[17] == 0 and r[18] == 77, "a fresh LR/SC succeeds"
+    return program(hart0, hart1), check
 
 
 @cocotb.test()
-async def test_ipi_and_timers(dut):
+async def test_reservation_lost_to_the_other_hart(dut):
+    """Hart 1 reserves a word with LR; hart 0 stores to it; hart 1's SC must fail. Then a fresh LR/SC succeeds"""
+    prog, check = case_reservation()
+    for stall, seed in MEMS:
+        _, traces, trap = await run_soc(dut, prog, stall, seed)
+        check(traces, trap)
+
+
+def case_ipi_and_timers():
     """Hart 0 wakes hart 1 from WFI with msip[1]; then hart 1 waits in WFI for its own timer, which hart 0 sets"""
     w = common.xlen() // 8
     msie, mtie = 1 << 3, 1 << 7
@@ -179,13 +198,23 @@ async def test_ipi_and_timers(dut):
              + [asm.lw(16, 0, 9)]                                           # read back from the CLINT
              + [asm.addi(13, 0, 3), asm.lw(11, 0, 7), asm.bne(11, 13, -4)]
              + [asm.lw(14, 8, 7), asm.lw(15, 16, 7)])
-    for stall, seed in MEMS:
-        _, traces, _ = await run_soc(dut, program(hart0, hart1), stall, seed)
+
+    def check(traces, trap):
         r = regs(traces[0])
         assert r[14] & msie and not r[14] & mtie, f"hart 1 woke on MSIP: mip {r[14]:#x}"
         assert r[15] & mtie, f"hart 1 woke on its timer: mip {r[15]:#x}"
         assert regs(traces[1]).get(1) == 1
         assert r[16] == r[12] and r[12] > 100, f"mtimecmp reads back {r[16]:#x}, written {r[12]:#x}"
+    return program(hart0, hart1), check
+
+
+@cocotb.test()
+async def test_ipi_and_timers(dut):
+    """Hart 0 wakes hart 1 from WFI with msip[1]; then hart 1 waits in WFI for its own timer, which hart 0 sets"""
+    prog, check = case_ipi_and_timers()
+    for stall, seed in MEMS:
+        _, traces, trap = await run_soc(dut, prog, stall, seed)
+        check(traces, trap)
 
 
 @pytest.mark.parametrize("xlen", common.XLENS)

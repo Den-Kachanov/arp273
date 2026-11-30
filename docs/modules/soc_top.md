@@ -29,8 +29,10 @@ Plan of the whole SoC: [ADR 019](../adr/019-soc-architecture.md). Caches and coh
 
 Harness: `tb/soc/main.cpp` (line memory with `MEM_STALL`, `MEM_LAT`; UART on the uncached port; prints the
 cache counters). `make ... CORE=soc` runs it with one hart (`sim`, `compare`, `regress`, `fuzz`,
-`riscv-tests`, `coremark`, `bench`); `make smp SOC=cached` with `NHARTS` harts. A run ends on a committed
-store to `tohost` (the commit trace): the line may stay in the L1D.
+`riscv-tests`, `coremark`, `bench`); `make smp` and `make litmus` with `NHARTS` harts (2 or 4; `SOC=flat`
+runs the same programs on `soc_flat`). A run ends on a committed store to `tohost` (the commit trace): the
+line may stay in the L1D. Atomics and LR/SC of `soc_top` run in the home ([l2_bank](l2_bank.md));
+`amo_unit` is used only by `soc_flat`.
 
 **Measured** (2026-11-29, `docs/results/soc-caches.json`, one Sol 2 hart): CoreMark/MHz 1.950 with the
 caches and a memory answering in the next cycle, against 1.961 for the core on a one-cycle BRAM; with 20 extra
@@ -38,12 +40,34 @@ memory cycles per response 1.949 with the caches against 0.130 for `soc_flat`. T
 benchmarks: 0.0–6.1 % more cycles than the core on BRAM, `rt-towers` 27 % more (store hits took two
 cycles); 15–19 times fewer cycles than `soc_flat` at 20 memory cycles. With the store buffer of the L1D
 ([ADR 025](../adr/025-l1d-store-buffer.md), 2026-11-30, `docs/results/l1d-store-buffer.json`): CoreMark/MHz
-1.960, `rt-towers` 0.5 % above the core on BRAM, 29 benchmarks −1.85 % cycles (geometric mean).
+1.960, `rt-towers` 0.5 % above the core on BRAM, 29 benchmarks −1.85 % cycles (geometric mean). Several
+harts (2026-11-30, key `smp` of the same file, atomics as of [ADR 026](../adr/026-atomics-in-the-l1d.md)):
+with a memory answering in the next cycle, 4 harts contending with LR/SC need 600 191 cycles against 720 227
+for `soc_flat`; a spinlock with `amoswap` and shared AMO counters (`counter.c`) still costs about twice the
+cycles of `soc_flat` (the contended line moves between the L1Ds); with 20 memory cycles per response the
+cached SoC needs 8.5–25 times fewer cycles.
 
-Testing: `tb/unit/test_soc_cached.py` (small caches: stores, loads, an AMO, FENCE.I over self-modified code,
-the CLINT, 40 lines through both levels, the counters, `tohost` staying in the L1D); mutation check
-`scripts/mutants/soc_top.py`, 5 mutants, all caught. The units: [l1i](l1i.md), [l1d](l1d.md),
-[xbar](xbar.md), [l2_bank](l2_bank.md).
+Testing:
+- `tb/unit/test_soc_cached.py`, small caches (L1 1 KiB, L2 2 KiB), one hart: stores, loads, an AMO, FENCE.I
+  over self-modified code, the CLINT, 40 lines through both levels, the counters, `tohost` staying in the
+  L1D. Two harts: the cases of `test_soc.py` (shared AMO counter, a reservation lost to the other hart's
+  store, wake-up from WFI by `msip` and `mtimecmp`) through the caches, and a snoop to a hart sleeping in
+  WFI: hart 1 holds a line in M and waits in WFI, hart 0 reads the line and gets hart 1's data while hart 1
+  is still asleep (its L1D answers the `Downgrade` without the core).
+- `tb/unit/test_coherence.py`: the random coherence tester on 2, 3 and 4 L1Ds with the crossbar and an L2
+  bank ([l2_bank](l2_bank.md#testing)).
+- `make smp` (2 and 4 harts), `make litmus` (below).
+- Mutation check `scripts/mutants/soc_top.py`, 5 mutants, all caught. The units: [l1i](l1i.md),
+  [l1d](l1d.md), [xbar](xbar.md), [l2_bank](l2_bank.md).
+
+**Litmus tests** (`sw/litmus`, `make litmus NHARTS=2|4 ITER=1000`): MP, SB and LB without fences (forbidden
+outcome under sequential consistency, which the in-order Sol with a blocking L1D gives), MP and SB with
+fences, IRIW with `fence r,r` (4 harts), CoRR, and MP over an interrupt (`data`, `fence w,o`, `msip`; the
+handler must see the data). The harts meet at a barrier built from AMOs, wait a different random delay each,
+run their parts and meet again; hart 0 counts the outcome. After every barrier each hart also checks that
+it reads the shared variables as they were before it (0 after the reset, 1 after the parts). The table of
+forbidden outcomes, with the RVWMO reasons, is in `sw/litmus/litmus.h`. Checked that it can fail: an L1D
+that keeps a line in S after `Inv` makes `mp` report 2000 stale reads in 1000 rounds.
 
 ## `soc_flat` (`rtl/soc/soc_flat.sv`): without caches
 
@@ -119,9 +143,10 @@ of the blocks: [diagrams.md](../diagrams.md#soc-floorplan-estimate).
   - a shared AMO counter;
   - an LR reservation broken by the other hart's store;
   - wake-up from WFI by `msip` and by the hart's own `mtimecmp`.
-- `make smp`: `sw/smp/*.c` on the SoC (`tb/soc/main.cpp`) and on `spike -p2`:
+- `make smp SOC=flat`: `sw/smp/*.c` on `soc_flat` (`tb/soc/flat.cpp`) and on `spike -p<NHARTS>`:
   - `counter.c`: AMO, compare-and-swap, spinlock;
   - `ipi.c`: software and timer interrupts between harts;
+  - `lrsc_contend.c`: every hart adds 1 to one counter 10 000 times with its own LR/SC loop;
   - `race_free.c`: compared with Spike for each hart.
 - Mutation check (2026-11-27): `rr_arbiter` 10 mutants, 9 caught, 1 equivalent (a response with nothing in
   flight, which the protocol excludes); `amo_unit` 21, all caught; `soc_flat` 7, all caught.

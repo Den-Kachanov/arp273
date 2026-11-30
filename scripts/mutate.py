@@ -4,10 +4,13 @@
 """
 Mutation check of the unit tests
 
-Usage: mutate.py <name> [--jobs N] [--only TEXT ...]   (list of mutants: scripts/mutants/<name>.py)
+Usage: mutate.py <name> [--jobs N] [--only TEXT ...] [--tests FILE ...] [-k EXPR]
+       (list of mutants: scripts/mutants/<name>.py)
 
 --only runs the mutants whose name contains one of the given texts (after a change to a few lines);
 the full list must still pass before a module counts as checked
+--tests runs the named test files instead of the list's TEST (to show that one test file alone kills
+every mutant), -k replaces the list's KEXPR
 
 A copy of rtl/ and tb/ is made in a temporary directory. Each mutant is one textual change
 of one RTL file; the tests of that module run against the changed copy. A mutant is
@@ -52,17 +55,16 @@ def load(name):
     return mod
 
 
-def run_one(work, mod, index, name, old, new):
+def run_one(work, mod, tests, kexpr, index, name, old, new):
     """Build a private copy with one mutant and run the tests; return (name, "killed" | "survived" | "build")"""
     copy = work / f"m{index}"
     for d in ("rtl", "tb"):
         shutil.copytree(REPO / d, copy / d, ignore=IGNORE)
     target = copy / mod.RTL
     target.write_text(target.read_text().replace(old, new))
-    tests = [mod.TEST] if isinstance(mod.TEST, str) else list(mod.TEST)
     cmd = [PYTHON, "-m", "pytest", "-x", "-q", "-p", "no:cacheprovider", *(str(copy / t) for t in tests)]
-    if getattr(mod, "KEXPR", None):
-        cmd += ["-k", mod.KEXPR]
+    if kexpr:
+        cmd += ["-k", kexpr]
     res = subprocess.run(cmd, cwd=copy, capture_output=True, text=True)
     shutil.rmtree(copy, ignore_errors=True)
     if res.returncode == 0:
@@ -78,9 +80,16 @@ def main():
     ap.add_argument("name", help="mutants file name without .py")
     ap.add_argument("--jobs", type=int, default=2, help="mutants tested in parallel (default 2)")
     ap.add_argument("--only", nargs="+", help="run only the mutants whose name contains one of these texts")
+    ap.add_argument("--tests", nargs="+", help="test files to run instead of the list's TEST")
+    ap.add_argument("-k", dest="kexpr", help="pytest -k expression instead of the list's KEXPR")
     args = ap.parse_args()
 
     mod = load(args.name)
+    if args.tests:
+        tests = list(args.tests)
+    else:
+        tests = [mod.TEST] if isinstance(mod.TEST, str) else list(mod.TEST)
+    kexpr = args.kexpr if args.kexpr is not None else getattr(mod, "KEXPR", None)
     source = (REPO / mod.RTL).read_text()
     equivalent = getattr(mod, "EQUIVALENT", {})
 
@@ -97,7 +106,7 @@ def main():
     unexplained = []
     broken = []
     with tempfile.TemporaryDirectory(prefix="mutate_") as tmp, ThreadPoolExecutor(args.jobs) as pool:
-        futures = [pool.submit(run_one, Path(tmp), mod, *j) for j in jobs]
+        futures = [pool.submit(run_one, Path(tmp), mod, tests, kexpr, *j) for j in jobs]
         killed = 0
         for f in futures:
             name, status = f.result()
