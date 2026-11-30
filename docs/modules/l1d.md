@@ -17,7 +17,9 @@ store hit writes its word in the cycle it answers, or, if that cycle takes a loa
 |---|---|---|
 | load hit | 1 | in the same cycle as the response (loads can follow every cycle) |
 | store hit (line in `M`) | 1 | in the same cycle as the response |
-| miss, upgrade, atomic | until the grant (and `PutAck` of a victim) | the cycle after |
+| AMO, LR or SC on a line in `M` | 2 (`M_LOOK`, then `M_AMOW` writes the result and answers) | the cycle after |
+| SC without its reservation | 2, answers 1, sends nothing | the cycle after |
+| miss, upgrade, far AMO | until the grant (and `PutAck` of a victim) | the cycle after |
 
 A load hit to the buffered word takes the buffered bytes. The buffer is full only across back-to-back load hits
 (`M_LOOK`); a miss or an atomic that needs the data of a set with a buffered word, and a store miss with a valid
@@ -25,9 +27,26 @@ victim, read the set again first (`M_REREAD`, one cycle).
 
 A store to a line in `S` sends `GetM` (an upgrade). A miss chooses a victim (an invalid way, else the
 pseudo-LRU way); the victim leaves through a one-line **write-back buffer** (`PutM` with its data or `PutS`),
-and `GetS`/`GetM` follows right behind it. An atomic or LR/SC to a cacheable line gives the line up first if
-it is here (`PutM`/`PutS`, waits for `PutAck`), then sends `Atomic`: atomics run in the home. Addresses below
-`0x8000_0000` (`soc_pkg::cacheable`) go to the `io` port, in order, as plain loads and stores.
+and `GetS`/`GetM` follows right behind it. Addresses below `0x8000_0000` (`soc_pkg::cacheable`) go to the `io`
+port, in order, as plain loads and stores.
+
+## Atomics ([ADR 026](../adr/026-atomics-in-the-l1d.md))
+
+| Request | Line in `M` | Line in `S` | Not here |
+|---|---|---|---|
+| AMO (`.W`, `.D`) | runs here: read, compute, write in `M_AMOW`, answer the old word | `PutS`, then `Atomic`: runs in the home (far) | `Atomic`: runs in the home, nothing allocated |
+| LR | runs here: the word; reservation = the line; the first LR since the line came holds it `LR_HOLD` cycles | `GetM` (upgrade), then as in `M` | `GetM`, then as in `M` |
+| SC with the reservation | runs here: stores, answers 0, ends the hold | `GetM`, then as in `M` | — (the reservation leaves with the line) |
+| SC without it | answers 1 at once, sends nothing | | |
+
+After the `GetM` of an LR or SC the set is read again (`M_REREAD`) and the lookup runs once more. The
+reservation is lost with the line (`Inv`, `Recall`, eviction; a `Downgrade` keeps it) and at every SC.
+During a hold a snoop to the reserved line waits and the core's requests go first, so the SC gets through
+(forward progress of LR/SC loops even when another hart keeps storing next to the lock). A hold is never
+extended, and LRs after the first (a spin on a taken lock) do not hold, so the hart that frees the lock gets
+the line within `LR_HOLD` cycles. AMOs to a line not in `M` run in the home so that a contended word is not
+moved between L1Ds by every AMO (a spinlock with `amoswap` on 4 harts: 122 578 cycles with every AMO here,
+75 893 with this rule; `docs/results/soc-caches.json`).
 
 ## Snoops
 
@@ -39,8 +58,9 @@ Answered in every state, also while the L1D's own miss waits (rule 1 of the desi
 | `Downgrade` | — | → `S`, `SnpData` (dirty) | `SnpAck` | `SnpData` if dirty (once), else `SnpAck` |
 | `Recall` | → `I`, `SnpAck` | → `I`, `SnpData` (dirty) | `SnpAck` | as `Downgrade` |
 
-A snoop reads the srams only in a cycle the core side does not use them and no grant arrives. A snoop to the
-line of the L1D's own pending request waits for the grant (design rule 1): the home snoops an agent for a line
+A snoop reads the srams only in a cycle the core side does not use them and no grant arrives, and not while an
+atomic writes (`M_AMOW`). A snoop to the reserved line waits during an LR's hold (above). A snoop to the
+line of the L1D's own pending request (not a far AMO) waits for the grant (design rule 1): the home snoops an agent for a line
 only after granting it, so that grant is already on its way (rule 4: the interconnect delivers it first). The
 one exception is an `Inv` to a line still held in `S` while its upgrade waits: it is answered at once, because
 the home may be serving another agent's `GetM` first and needs that `InvAck`.
@@ -58,6 +78,7 @@ Core side: `core_req_*`, `core_rsp_*` (the data port). Coherence: `req_*`, `snp_
 |---|---|---|
 | `AGENT_ID` | 0 | its id on the channels (hart h: 2h) |
 | `BYTES`, `WAYS` | 16 KiB, 4 | `BYTES / WAYS` ≤ 4 KiB (`$error` otherwise): a future VIPT L1 with 4 KiB pages needs no redesign |
+| `LR_HOLD` | 64 | cycles an LR holds its line against snoops (ADR 026) |
 
 ## Testing
 
@@ -65,7 +86,12 @@ Core side: `core_req_*`, `core_rsp_*` (the data port). Coherence: `req_*`, `snp_
 after random delays) and an uncached port answering after 1–3 cycles. Cold start, hit after miss, a store hit
 sends nothing, upgrade, every byte lane, set thrash (no dirty line lost), `Inv`/`Recall`/`Downgrade`, a snoop
 during the own miss, a Recall that overtakes the own GrantM (it waits for it), a snoop to the line in the
-write-back buffer, an AMO after the own store, LR/SC, uncached order; requests back to back as the core sends
-them (`stream`): store and load hits one cycle each, the buffered word of the next victim, a Recall of a
-buffered line, random loads and stores against a byte model. Mutation check: `scripts/mutants/l1d.py`, 24
-mutants, all caught.
+write-back buffer, uncached order; the atomics of ADR 026 (an AMO on a line in M, a far AMO on a missing line
+and on a line in S, LR/SC, an SC without the reservation, after a Recall and after an eviction, the hold until
+the SC, the end of the hold, spinning LRs that must not starve a snoop); requests back to back as the core
+sends them (`stream`): store and load hits one cycle each, the buffered word of the next victim, a Recall of a
+buffered line, random loads and stores against a byte model. Several real L1Ds against the real home: the
+random coherence tester `tb/unit/test_coherence.py` ([l2_bank](l2_bank.md#testing)). Mutation check:
+`scripts/mutants/l1d.py`, 38 mutants against `test_l1d.py` and `test_coherence.py`, all caught (2026-11-30). A
+mutant that let a snoop to a far AMO's line wait survived: that snoop can only meet the write-back buffer,
+which is answered on its own path, so the term was removed from the RTL.

@@ -276,30 +276,137 @@ async def test_snoop_to_line_in_writeback(dut):
     assert await core.load(addrs[WAYS]) == 0x7FF
 
 
+LR, SC = coh.ATOP["lr"], coh.ATOP["sc"]
+HOLD = 64                               # the l1d's LR_HOLD (default)
+
+
+async def amo(core, a, op, value=0):
+    n = nbytes()
+    return await core.access(a, we=int(op != LR), wstrb=(1 << n) - 1, wdata=value, amo=1, atop=op)
+
+
 @cocotb.test()
 async def test_amo_after_own_store(dut):
-    """An AMO to a line the L1D holds dirty: PutM with the store first, then the atomic sees it"""
+    """An AMO to a line the L1D holds in M runs in the L1D: no message, the old value, the new one stored"""
     home, io, core, xlen = await setup(dut)
-    n = nbytes()
     a = RAM + 0x400
     await core.store(a, 41)
-    old = await core.access(a, we=1, wstrb=(1 << n) - 1, wdata=1, amo=1, atop=ADD)
-    assert old == 41
+    assert await amo(core, a, ADD, 1) == 41
     assert await core.load(a) == 42
-    assert ops(home) == ["GETM", "PUTM", "ATOMIC", "GETS"]
-    assert coh.word(home.reqs[1]["data"], 0, n) == 41
+    assert ops(home) == ["GETM"], "only the store's miss goes to the home"
 
 
 @cocotb.test()
-async def test_lr_sc_go_to_the_home(dut):
-    """LR and SC are atomics at the home; SC answers 0 after a matching LR"""
+async def test_amo_not_in_m_runs_in_the_home(dut):
+    """An AMO to a missing line goes to the home as an atomic (a far atomic, nothing allocated); one to a line in
+    S gives the line up first (PutS); the L1D answers the home's old value"""
     home, io, core, xlen = await setup(dut)
-    n = nbytes()
+    a, b = RAM + 0x480, RAM + 0x4C0
+    old = mem_word(home, a)
+    assert await amo(core, a, SWAP, 5) == old
+    assert ops(home) == ["ATOMIC"]
+    assert await core.load(a) == 5
+    v = await core.load(b)
+    assert await amo(core, b, ADD, 3) == v
+    assert await core.load(b) == (v + 3) & ((1 << xlen) - 1)
+    assert ops(home) == ["ATOMIC", "GETS", "GETS", "PUTS", "ATOMIC", "GETS"]
+
+
+@cocotb.test()
+async def test_lr_sc_upgrade_a_line_in_s(dut):
+    """LR to a line in S upgrades it (GetM) and runs in the L1D; the SC stores"""
+    home, io, core, xlen = await setup(dut)
+    a = RAM + 0x4C0 + 0x100
+    v = await core.load(a)
+    assert await amo(core, a, LR) == v
+    assert await amo(core, a, SC, 11) == 0
+    assert await core.load(a) == 11
+    assert ops(home) == ["GETS", "GETM"]
+
+
+@cocotb.test()
+async def test_lr_sc_in_the_l1d(dut):
+    """LR fetches the line in M; SC after it stores and answers 0; a second SC fails (1) and stores nothing"""
+    home, io, core, xlen = await setup(dut)
     a = RAM + 0x440
-    v = await core.access(a, we=0, wstrb=(1 << n) - 1, amo=1, atop=coh.ATOP["lr"])
-    assert v == mem_word(home, a)
-    assert await core.access(a, we=1, wstrb=(1 << n) - 1, wdata=7, amo=1, atop=coh.ATOP["sc"]) == 0
+    assert await amo(core, a, LR) == mem_word(home, a)
+    assert await amo(core, a, SC, 7) == 0
     assert await core.load(a) == 7
+    assert await amo(core, a, SC, 9) == 1, "no reservation after an SC"
+    assert await core.load(a) == 7
+    assert ops(home) == ["GETM"]
+
+
+@cocotb.test()
+async def test_sc_fails_after_the_line_was_taken(dut):
+    """After an LR the line is recalled (after the hold): the SC answers 1 without a message"""
+    home, io, core, xlen = await setup(dut)
+    a = RAM + 0x500
+    await amo(core, a, LR)
+    home.snoop("RECALL", line_of(a))
+    await wait_for(dut, lambda: len(home.rsps) == 1, limit=HOLD + 50)
+    n = len(home.reqs)
+    assert await amo(core, a, SC, 3) == 1
+    assert len(home.reqs) == n, "a failing SC sends nothing"
+    assert await core.load(a) == mem_word(home, a)
+
+
+@cocotb.test()
+async def test_sc_fails_after_its_line_was_evicted(dut):
+    """LR, then loads that evict the line from its set: the reservation leaves with the line, the SC answers 1"""
+    home, io, core, xlen = await setup(dut)
+    a = RAM + 0x700
+    await amo(core, a, LR)
+    for k in range(1, WAYS + 1):                   # the same set, WAYS other lines
+        await core.load(a + k * SETS * coh.LINE_BYTES)
+    assert "PUTM" in ops(home), "the reserved line was evicted"
+    assert await amo(core, a, SC, 3) == 1
+    assert await core.load(a) == mem_word(home, a)
+
+
+@cocotb.test()
+async def test_lr_holds_the_line_until_sc(dut):
+    """A Recall right after an LR waits for the SC (forward progress); the SC succeeds and the Recall gets its data"""
+    home, io, core, xlen = await setup(dut)
+    a = RAM + 0x540
+    await amo(core, a, LR)
+    home.snoop("RECALL", line_of(a))
+    for _ in range(10):
+        await RisingEdge(dut.clk_i)
+    assert not home.rsps, "the Recall was answered inside the LR's hold"
+    assert await amo(core, a, SC, 0x55) == 0
+    await wait_for(dut, lambda: len(home.rsps) == 1)
+    r = home.rsps[0]
+    assert r["op"] == "SNP_DATA" and coh.word(r["data"], a % coh.LINE_BYTES, nbytes()) == 0x55
+
+
+@cocotb.test()
+async def test_lr_hold_ends(dut):
+    """Without an SC the hold ends after LR_HOLD cycles and the Recall is answered"""
+    home, io, core, xlen = await setup(dut)
+    a = RAM + 0x580
+    await amo(core, a, LR)
+    home.snoop("RECALL", line_of(a))
+    for _ in range(HOLD - 8):
+        await RisingEdge(dut.clk_i)
+    assert not home.rsps
+    await wait_for(dut, lambda: len(home.rsps) == 1, limit=40)
+    assert await core.load(RAM + 0x5C0) is not None, "the core side works after the hold"
+
+
+@cocotb.test()
+async def test_lr_spin_does_not_starve_a_snoop(dut):
+    """LRs one after another (a spin on a taken lock) neither extend the hold nor start a new one while a snoop
+    waits: the Recall is answered within LR_HOLD cycles of the first LR"""
+    home, io, core, xlen = await setup(dut)
+    a = RAM + 0x600
+    await amo(core, a, LR)
+    home.snoop("RECALL", line_of(a))
+    lrs = 0
+    while not home.rsps and lrs < 40:      # 40 LRs take well over LR_HOLD cycles
+        await amo(core, a, LR)
+        lrs += 1
+    assert home.rsps, f"the Recall still waits after {lrs} LRs"
 
 
 @cocotb.test()

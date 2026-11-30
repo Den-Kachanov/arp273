@@ -200,11 +200,17 @@ measurement.
 
 ### Atomics, LR/SC, cache-management operations
 
-- **`Atomic`** at the home: recall or invalidate every copy of the line, do the read-modify-write in L2,
-  answer the old value. The `amo_unit` of ADR 021 moves into the home logic (same rules, now per line).
-- **LR/SC**: reservation per agent at the home, line granularity (the specification allows it). A write
-  to the line by any other agent clears it; the agent's own store does not (as Spike). An agent that goes
-  `Offline` loses its reservation.
+- **Atomics of a core** ([ADR 026](../adr/026-atomics-in-the-l1d.md)): in its L1D on a line held in `M` (two
+  cycles, no message); LR and SC always there (the line fetched with `GetM` first), the reservation is the
+  line and leaves with it, and the first LR since the line came holds it against snoops for at most
+  `LR_HOLD` cycles, which gives LR/SC loops forward progress. An AMO to a line not in `M` is sent to the home
+  instead, so that a contended word does not move between L1Ds on every AMO.
+- **`Atomic`** at the home (far AMOs of the cores; every atomic of an agent without a cache): recall or
+  invalidate every copy of the line, do the read-modify-write in L2, answer the old value. The `amo_unit` of
+  ADR 021 moves into the home logic (same rules, now per line).
+- **LR/SC at the home** (agents without a cache): reservation per agent, line granularity (the
+  specification allows it). A write to the line by any other agent clears it; the agent's own store does
+  not (as Spike). An agent that goes `Offline` loses its reservation.
 - **Zicbom/Zicboz** (stage 2b), hooks now: `cbo.clean` / `cbo.flush` / `cbo.inval` are done in the L1 and
   then sent as `Cmo` to the home, which applies them system-wide (recalls dirty copies, writes back to DRAM
   for clean and flush). `cbo.zero` is a `GetM` whose grant is a zero line without a DRAM read.

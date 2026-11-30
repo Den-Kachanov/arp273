@@ -1,4 +1,5 @@
 Update: a store hit no longer takes two cycles: the L1D has a one-word store buffer ([ADR 025](025-l1d-store-buffer.md)).
+Update: the cores' atomics and LR/SC run in their L1D (an AMO to a line not in M still in the home), and an LR holds its line until the SC ([ADR 026](026-atomics-in-the-l1d.md)).
 
 # ADR 022: Cache hierarchy and coherence: private L1s, one banked L2 as home node, home-mediated MSI
 
@@ -62,3 +63,15 @@ hierarchy has to be simple enough to verify this year and still grow to that siz
   port). Counters (CoreMark): L1I 174 misses in 4.06 M fetches, L1D 77 misses in 0.69 M accesses; in
   `rt-qsort` 257 of the L2's requests were S → M upgrades, the number that will decide MESI. Energy is
   measured with step 5.
+- **Several harts** (step 4.2, measured 2026-11-30, working tree on `5b48125`, `docs/results/soc-caches.json`
+  key `smp`, hart 0's cycles for the whole program): with a memory answering in the next cycle, contended
+  synchronization costs more with the caches, because every AMO and LR/SC goes to the home and takes the
+  line from the other L1D: `counter.c` (AMO, CAS and a spinlock on shared words) 43 385 cycles against
+  13 382 for `soc_flat` on 2 harts, 76 144 against 35 130 on 4; `lrsc_contend.c` 470 159 against 240 130
+  on 2 harts. With 20 extra memory cycles the cached SoC needs 5.6 times fewer cycles on `counter.c` and 8.9
+  times fewer on `lrsc_contend.c` (2 harts; 9.5 and 14.5 on 4), and a program without shared writes
+  (`race_free.c`) runs as fast as on an ideal memory. The coherence tester also found that LR/SC in the
+  home has no forward progress under false sharing (a hart storing next to another hart's lock cleared its
+  reservation with every upgrade). Both led to [ADR 026](026-atomics-in-the-l1d.md): atomics in the L1D on a
+  line in M, LR/SC always there with a bounded hold; after it `counter.c` needs 28 448 cycles on 2 harts
+  (−34 %) and `lrsc_contend.c` 300 155 (−36 %), on 4 harts 600 191 (−45 %, now fewer than `soc_flat`).

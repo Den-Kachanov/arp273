@@ -17,19 +17,31 @@
 //
 // Misses: the victim (an invalid way, else the pseudo-LRU way) leaves through a one-line write-back
 // buffer (PutM with its data, or PutS) while GetS/GetM for the new line is sent right after it. A store to
-// a line in S sends GetM (an upgrade). An atomic or LR/SC to a cacheable line first gives the line up if
-// the L1 holds it (PutM or PutS), waits for PutAck, then sends REQ_ATOMIC: atomics run in the home.
+// a line in S sends GetM (an upgrade).
+//
+// Atomics (ADR 026): an AMO to a line held in M runs here: the L1D reads the word, computes the AMO, writes
+// the result in the next cycle (M_AMOW) and answers the old word. An AMO to a line not in M runs in the home
+// (a far atomic: a line in S is given up first with PutS, then REQ_ATOMIC), so a contended word does not
+// move between the L1Ds on every AMO. LR and SC always run here: a line in S or missing is first fetched
+// with GetM (as for a store), the set is read again (M_REREAD) and the lookup runs once more. LR sets a reservation (the line) and holds the line for LR_HOLD cycles: a snoop to it waits until
+// the SC, so two harts in LR/SC loops cannot keep taking the line from each other (forward progress). Only
+// the first LR since the line came (or since the last SC) holds it, so a hart spinning with LRs on a taken
+// lock cannot keep the line from the hart that frees the lock. The
+// reservation is lost with the line (Inv, Recall, eviction; a Downgrade keeps it) and at every SC; an SC
+// without it answers 1 at once and sends nothing.
 // Addresses below 0x8000_0000 (soc_pkg::cacheable) go to the io port, in order, as plain accesses.
 //
 // Snoops are answered in every state. A snoop to the line in the write-back buffer is answered from it;
-// any other snoop reads the tag and data srams when the core side does not use them. One exception: a snoop
+// any other snoop reads the tag and data srams when the core side does not use them. Two exceptions: a snoop
 // to the line of the L1's own pending request waits until the grant arrives (the home snoops an agent for a
 // line only after granting it, so the grant is on its way), except an Inv to a line still held in S while
-// its upgrade waits: that one is answered at once.
+// its upgrade waits: that one is answered at once; and a snoop to the reserved line waits during the hold
+// of an LR (at most LR_HOLD cycles).
 module l1d #(
 	parameter int AGENT_ID = 0,
 	parameter int BYTES    = 16384,
-	parameter int WAYS     = 4
+	parameter int WAYS     = 4,
+	parameter int LR_HOLD  = 64                                     // cycles an LR holds its line (ADR 026)
 ) (
 	input  logic                             clk_i,
 	input  logic                             rst_ni,
@@ -91,7 +103,7 @@ module l1d #(
 	end
 
 	typedef enum logic [1:0] { L_I, L_S, L_M } lstate_e;
-	typedef enum logic [2:0] { M_IDLE, M_LOOK, M_WAIT, M_IO, M_IOW, M_REREAD } main_e;
+	typedef enum logic [2:0] { M_IDLE, M_LOOK, M_WAIT, M_IO, M_IOW, M_REREAD, M_AMOW } main_e;
 	typedef enum logic       { SN_IDLE, SN_LOOK } snoop_e;
 
 	// ---------------------------------------------------------------- state bits and replacement
@@ -219,11 +231,60 @@ module l1d #(
 	// (or read again after the buffer was written)
 	logic d_ok, need_data, need_reread;
 	assign d_ok        = q_dread_q || (q_rd_q && !(sb_valid_q && sb_set_q == q_set));
-	assign need_data   = q_amo ? hit : (!hit && vst != L_I);
+	assign need_data   = (q_amo && hit && hst == L_M) || (!hit && vst != L_I);
 	assign need_reread = (m_q == M_LOOK) && need_data && !d_ok;
 
+	// ---------------------------------------------------------------- atomics in M (ADR 026)
+	localparam int HOLD_W = $clog2(LR_HOLD + 1);
+	logic                    resv_v_q;                              // the LR reservation: a line
+	logic [LA-1:0]           resv_la_q;
+	logic [HOLD_W-1:0]       hold_q;                                // cycles left of the LR's hold
+	logic                    held_q;                                // an LR has held the line since it came
+	logic [WAY_W-1:0]        amo_way_q;
+	logic                    amo_wr_q;
+	logic [X-1:0]            amo_new_q, amo_rsp_q;
+	logic                    again_q;                               // the second lookup after a GetM: not counted
+	logic                    is_lr, is_sc, resv_ok, sc_fail, amo_exec;
+	logic [X-1:0]            a_old, a_a, a_b, a_sa, a_sb, a_r, a_new;
+	logic                    a_w;
+	assign is_lr    = q_atop == riscv_pkg::AMO_LR;
+	assign is_sc    = q_atop == riscv_pkg::AMO_SC;
+	assign resv_ok  = resv_v_q && resv_la_q == q_la;
+	assign sc_fail  = (m_q == M_LOOK) && q_amo && is_sc && !resv_ok && !need_reread;
+	assign amo_exec = (m_q == M_LOOK) && q_amo && hit && hst == L_M && !sc_fail && !need_reread;
+	logic far, far_q;                                               // an AMO not in M: run in the home
+	assign far      = q_amo && !is_lr && !is_sc && !(hit && hst == L_M);
+	// the operation on the lanes of the word (.W: 4 bytes, sign-extended for MIN/MAX; .D: the whole word)
+	assign a_w = (X == 32) || (q_wstrb != '1);
+	always_comb begin
+		a_old = d_rdata[hw][X * q_wi +: X];
+		a_a   = a_old >> (8 * q_lane);
+		a_b   = q_wdata >> (8 * q_lane);
+		if (a_w) begin
+			a_sa = X'($signed(a_a[31:0]));
+			a_sb = X'($signed(a_b[31:0]));
+			a_a  = X'(a_a[31:0]);
+			a_b  = X'(a_b[31:0]);
+		end else begin
+			a_sa = a_a;
+			a_sb = a_b;
+		end
+		unique case (q_atop)
+			riscv_pkg::AMO_SWAP, riscv_pkg::AMO_SC: a_r = a_b;
+			riscv_pkg::AMO_XOR:  a_r = a_a ^ a_b;
+			riscv_pkg::AMO_OR:   a_r = a_a | a_b;
+			riscv_pkg::AMO_AND:  a_r = a_a & a_b;
+			riscv_pkg::AMO_MIN:  a_r = ($signed(a_sa) < $signed(a_sb)) ? a_a : a_b;
+			riscv_pkg::AMO_MAX:  a_r = ($signed(a_sa) > $signed(a_sb)) ? a_a : a_b;
+			riscv_pkg::AMO_MINU: a_r = (a_a < a_b) ? a_a : a_b;
+			riscv_pkg::AMO_MAXU: a_r = (a_a > a_b) ? a_a : a_b;
+			default:             a_r = a_a + a_b;
+		endcase
+		a_new = (a_old & ~wordmask(q_wstrb)) | ((a_r << (8 * q_lane)) & wordmask(q_wstrb));
+	end
+
 	// ---------------------------------------------------------------- REQ: the register and the one behind it
-	logic                    req_valid_q, nxt_valid_q, nxt_after_ack_q;
+	logic                    req_valid_q, nxt_valid_q;
 	soc_pkg::req_t           req_q, nxt_q;
 	assign req_valid_o = req_valid_q;
 	assign req_o       = req_q;
@@ -260,11 +321,14 @@ module l1d #(
 	// a snoop to the line of the own pending request waits for the grant, except an Inv to a line held in S
 	// (its upgrade waits behind another agent's GetM, which needs this InvAck): a Recall or Downgrade can only
 	// meet the pending line if the grant was sent before it, so the grant arrives
-	assign s_defer  = (m_q == M_WAIT) && !q_amo && snp_i.line == q_la &&
+	logic s_hold;                                                   // the reserved line during an LR's hold
+	assign s_hold   = (hold_q != '0) && resv_v_q && snp_i.line == resv_la_q;
+	// (a far AMO's line is not here: a snoop to it meets the write-back buffer or nothing)
+	assign s_defer  = (m_q == M_WAIT) && snp_i.line == q_la &&
 	                  (st_q[{q_set, pend_way_q}] == L_I || snp_i.op != soc_pkg::SNP_INV);
 	assign s_answer_wb = (sn_q == SN_IDLE) && snp_valid_i && rsp_free && s_wb;
-	assign s_start  = (sn_q == SN_IDLE) && snp_valid_i && rsp_free && !s_wb && !s_defer &&
-	                  m_q != M_LOOK && m_q != M_REREAD && !gnt_valid_i;
+	assign s_start  = (sn_q == SN_IDLE) && snp_valid_i && rsp_free && !s_wb && !s_defer && !s_hold &&
+	                  m_q != M_LOOK && m_q != M_REREAD && m_q != M_AMOW && !gnt_valid_i;
 	always_comb begin
 		s_hit = 1'b0;
 		s_hw  = '0;
@@ -285,7 +349,8 @@ module l1d #(
 
 	// ---------------------------------------------------------------- core side
 	logic accept, wait_done;
-	assign core_req_ready_o = !snp_valid_i && ((m_q == M_IDLE) || look_load_hit || look_store_hit);
+	// a snoop goes first, unless it waits for the hold of an LR (the SC must get through)
+	assign core_req_ready_o = !(snp_valid_i && !s_hold) && ((m_q == M_IDLE) || look_load_hit || look_store_hit);
 	assign accept           = core_req_valid_i && core_req_ready_o;
 	assign acc_rd           = accept && (!core_req_we_i || core_req_amo_i);
 	assign wait_done        = (m_q == M_WAIT) && gnt_done_q && !req_valid_q && !nxt_valid_q && !wb_valid_q;
@@ -298,8 +363,11 @@ module l1d #(
 			core_rsp_data_o  = d_rdata[hw][X * q_wi +: X];
 			if (sb_word)
 				core_rsp_data_o = (core_rsp_data_o & ~wordmask(sb_strb_q)) | (sb_data_q & wordmask(sb_strb_q));
-		end else if (look_store_hit || wait_done) begin
+		end else if (look_store_hit || (wait_done && (!q_amo || far_q))) begin
 			core_rsp_valid_o = 1'b1;
+		end else if (m_q == M_AMOW) begin
+			core_rsp_valid_o = 1'b1;
+			core_rsp_data_o  = amo_rsp_q;
 		end else if (m_q == M_IOW && io_rsp_valid_i) begin
 			core_rsp_valid_o = 1'b1;
 			core_rsp_data_o  = io_rsp_data_i;
@@ -363,12 +431,18 @@ module l1d #(
 			if (g_fill) begin
 				d_en[pend_way_q] = 1'b1;
 				d_we[pend_way_q] = 1'b1;
-			end else if (gnt_i.op == soc_pkg::GNT_GRANT_M) begin
+			end else if (gnt_i.op == soc_pkg::GNT_GRANT_M && !q_amo) begin
 				d_en[pend_way_q] = 1'b1;
 				d_we[pend_way_q] = 1'b1;
 				d_be             = q_lstrb;
 				d_wdata          = q_ldata;
 			end
+		end else if (m_q == M_AMOW) begin
+			d_addr              = q_set;
+			d_en[amo_way_q]     = amo_wr_q;
+			d_we[amo_way_q]     = amo_wr_q;
+			d_be                = q_lstrb;
+			d_wdata             = LBITS'(amo_new_q) << (X * q_wi);
 		end else if (st_direct) begin
 			d_addr   = q_set;
 			d_en[hw] = 1'b1;
@@ -405,12 +479,16 @@ module l1d #(
 			wb_valid_q  <= 1'b0;
 			sb_valid_q  <= 1'b0;
 			gnt_done_q  <= 1'b0;
+			resv_v_q    <= 1'b0;
+			hold_q      <= '0;
+			held_q      <= 1'b0;
 			perf_q      <= '0;
 		end else begin
 			if (req_valid_q && req_ready_i) req_valid_q <= 1'b0;
 			if (rsp_valid_q && rsp_ready_i) rsp_valid_q <= 1'b0;
-			// the request behind the first one leaves when the first has gone (an atomic also waits for PutAck)
-			if ((!req_valid_q || req_ready_i) && nxt_valid_q && (!nxt_after_ack_q || !wb_valid_q)) begin
+			// the request behind the first one leaves when the first has gone (the home takes an agent's
+			// requests in order and serializes a line, so a far atomic after its PutS needs no PutAck first)
+			if ((!req_valid_q || req_ready_i) && nxt_valid_q) begin
 				req_valid_q <= 1'b1;
 				req_q       <= nxt_q;
 				nxt_valid_q <= 1'b0;
@@ -444,6 +522,7 @@ module l1d #(
 					soc_pkg::SNP_INV: begin
 						rsp_q.op <= soc_pkg::RSP_INV_ACK;
 						if (s_hit) st_q[{s_set, s_hw}] <= L_I;
+						if (s_hit && snp_i.line == resv_la_q) begin resv_v_q <= 1'b0; held_q <= 1'b0; end
 					end
 					soc_pkg::SNP_DOWNGRADE, soc_pkg::SNP_RECALL: begin
 						if (s_hit && sst == L_M) begin
@@ -454,6 +533,10 @@ module l1d #(
 							rsp_q.op    <= soc_pkg::RSP_SNP_ACK;
 						end
 						if (s_hit) st_q[{s_set, s_hw}] <= (snp_i.op == soc_pkg::SNP_DOWNGRADE) ? L_S : L_I;
+						if (s_hit && snp_i.line == resv_la_q && snp_i.op == soc_pkg::SNP_RECALL) begin
+							resv_v_q <= 1'b0;
+							held_q   <= 1'b0;
+						end
 					end
 					default: rsp_q.op <= soc_pkg::RSP_SNP_ACK;
 				endcase
@@ -498,7 +581,10 @@ module l1d #(
 `endif
 
 			// ------------------------------------------------ the core's request
+			if (hold_q != '0) hold_q <= hold_q - HOLD_W'(1);
 			if (accept) begin
+				again_q   <= 1'b0;
+				far_q     <= 1'b0;
 				q_rd_q    <= !core_req_we_i || core_req_amo_i;
 				q_dread_q <= 1'b0;
 				q_addr  <= core_req_addr_i;
@@ -511,30 +597,62 @@ module l1d #(
 			unique case (m_q)
 				M_IDLE: if (accept) m_q <= soc_pkg::cacheable(core_req_addr_i) ? M_LOOK : M_IO;
 				M_REREAD: begin
-					// the buffered word was written in the M_LOOK before: read the set again, look it up once more
+					// the buffered word was written in the M_LOOK before, or an atomic got its line: read the set
+					// again, look it up once more
 					q_dread_q <= 1'b1;
 					m_q       <= M_LOOK;
 				end
+				M_AMOW: m_q <= M_IDLE;
 				M_LOOK: if (need_reread) begin
 					m_q <= M_REREAD;
 				end else begin
-					perf_q.accesses <= perf_q.accesses + 64'd1;
+					if (!again_q) perf_q.accesses <= perf_q.accesses + 64'd1;
 					gnt_done_q      <= 1'b0;
-					if (q_amo) begin
-						// atomics run in the home: give the line up first if it is here
-						m_q        <= M_WAIT;
+					if (sc_fail) begin
+						// no reservation: answer 1 at once, send nothing
+						amo_wr_q  <= 1'b0;
+						amo_rsp_q <= X'(1) << (8 * q_lane);
+						resv_v_q  <= 1'b0;
+						hold_q    <= '0;
+						m_q       <= M_AMOW;
+					end else if (amo_exec) begin
+						if (!again_q) perf_q.hits <= perf_q.hits + 64'd1;
+						plru_q[q_set] <= plru_touch(plru_q[q_set], hw);
+						amo_way_q     <= hw;
+						amo_wr_q      <= !is_lr;
+						amo_new_q     <= is_sc ? ((a_old & ~wordmask(q_wstrb)) | (q_wdata & wordmask(q_wstrb))) : a_new;
+						amo_rsp_q     <= is_sc ? '0 : a_old;
+						if (is_lr) begin
+							resv_v_q  <= 1'b1;
+							resv_la_q <= q_la;
+							// only the first LR since the line came or since the last SC holds it: LRs spinning on a
+							// taken lock cannot keep the line from the hart that frees it
+							if (!held_q) begin
+								hold_q <= HOLD_W'(LR_HOLD);
+								held_q <= 1'b1;
+							end
+						end else if (is_sc) begin
+							resv_v_q  <= 1'b0;
+							hold_q    <= '0;
+							held_q    <= 1'b0;
+						end
+						m_q <= M_AMOW;
+					end else if (far) begin
+						// an AMO to a line not held in M runs in the home; a line in S is given up first
+						perf_q.misses <= perf_q.misses + 64'd1;
+						far_q         <= 1'b1;
+						m_q           <= M_WAIT;
 						if (hit) begin
 							st_q[{q_set, hw}] <= L_I;
 							wb_valid_q        <= 1'b1;
 							wb_line_q         <= q_la;
 							wb_data_q         <= d_rdata[hw];
-							wb_dirty_q        <= hst == L_M;
+							wb_dirty_q        <= 1'b0;
 							req_valid_q       <= 1'b1;
-							req_q             <= mkreq((hst == L_M) ? soc_pkg::REQ_PUTM : soc_pkg::REQ_PUTS, q_la, '0, '0, '1, d_rdata[hw]);
+							req_q             <= mkreq(soc_pkg::REQ_PUTS, q_la, '0, '0, '1, d_rdata[hw]);
 							nxt_valid_q       <= 1'b1;
-							nxt_after_ack_q   <= 1'b1;
 							nxt_q             <= mkreq(soc_pkg::REQ_ATOMIC, q_la, {q_wi, q_lane}, q_atop, q_lstrb, q_ldata);
-							if (hst == L_M) perf_q.writebacks <= perf_q.writebacks + 64'd1;
+							if (q_la == resv_la_q) begin resv_v_q <= 1'b0; held_q <= 1'b0; end
 						end else begin
 							req_valid_q       <= 1'b1;
 							req_q             <= mkreq(soc_pkg::REQ_ATOMIC, q_la, {q_wi, q_lane}, q_atop, q_lstrb, q_ldata);
@@ -547,8 +665,8 @@ module l1d #(
 						perf_q.hits   <= perf_q.hits + 64'd1;
 						plru_q[q_set] <= plru_touch(plru_q[q_set], hw);
 						m_q           <= accept ? (soc_pkg::cacheable(core_req_addr_i) ? M_LOOK : M_IO) : M_IDLE;
-					end else if (q_we && hit) begin
-						// a store to a line in S: upgrade
+					end else if ((q_we || q_amo) && hit) begin
+						// a store or an atomic to a line in S: upgrade
 						perf_q.misses <= perf_q.misses + 64'd1;
 						pend_way_q    <= hw;
 						req_valid_q   <= 1'b1;
@@ -569,16 +687,20 @@ module l1d #(
 							req_q              <= mkreq((vst == L_M) ? soc_pkg::REQ_PUTM : soc_pkg::REQ_PUTS,
 							                            {t_rdata[vic*TAG_W +: TAG_W], q_set}, '0, '0, '1, d_rdata[vic]);
 							nxt_valid_q        <= 1'b1;
-							nxt_after_ack_q    <= 1'b0;
-							nxt_q              <= mkreq(q_we ? soc_pkg::REQ_GETM : soc_pkg::REQ_GETS, q_la, '0, '0, '0, '0);
+							nxt_q              <= mkreq((q_we || q_amo) ? soc_pkg::REQ_GETM : soc_pkg::REQ_GETS, q_la, '0, '0, '0, '0);
+							if ({t_rdata[vic*TAG_W +: TAG_W], q_set} == resv_la_q) begin resv_v_q <= 1'b0; held_q <= 1'b0; end
 							if (vst == L_M) perf_q.writebacks <= perf_q.writebacks + 64'd1;
 						end else begin
 							req_valid_q <= 1'b1;
-							req_q       <= mkreq(q_we ? soc_pkg::REQ_GETM : soc_pkg::REQ_GETS, q_la, '0, '0, '0, '0);
+							req_q       <= mkreq((q_we || q_amo) ? soc_pkg::REQ_GETM : soc_pkg::REQ_GETS, q_la, '0, '0, '0, '0);
 						end
 					end
 				end
-				M_WAIT: if (wait_done) m_q <= M_IDLE;
+				// an atomic looks its line up again once it is in M
+				M_WAIT: if (wait_done) begin
+					m_q     <= (q_amo && !far_q) ? M_REREAD : M_IDLE;
+					again_q <= q_amo && !far_q;
+				end
 				M_IO:   if (io_req_ready_i) m_q <= M_IOW;
 				M_IOW:  if (io_rsp_valid_i) m_q <= M_IDLE;
 				default: m_q <= M_IDLE;

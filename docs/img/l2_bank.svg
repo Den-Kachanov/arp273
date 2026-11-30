@@ -33,7 +33,7 @@
 <rect x="152" y="296" width="226" height="70" rx="4" fill="#fff" stroke="#777"/>
 <text x="265" y="316" text-anchor="middle" font-weight="bold" font-size="11">Atomic ALU, reservations</text>
 <text x="265" y="334" text-anchor="middle" font-size="10" fill="#555">AMO .W/.D read-modify-write;</text>
-<text x="265" y="348" text-anchor="middle" font-size="10" fill="#555">LR/SC: one line per agent</text>
+<text x="265" y="348" text-anchor="middle" font-size="10" fill="#555">far AMOs; LR/SC of uncached agents</text>
 
 <!-- transaction table -->
 <rect x="420" y="50" width="220" height="150" rx="8" fill="#fbf4e8" stroke="#c9801f" stroke-width="1.5"/>

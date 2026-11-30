@@ -24,7 +24,7 @@
 <text x="500" y="112">store in M → answer (write/buffer)</text>
 <text x="500" y="128">store in S → GetM (upgrade)</text>
 <text x="500" y="144">miss → victim, Get</text>
-<text x="500" y="160">atomic → give the line up, Atomic</text>
+<text x="500" y="160">atomic in M → run here (ADR 026)</text>
 </g>
 
 <rect x="720" y="50" width="160" height="120" rx="8" fill="#f1f3f6" stroke="#777"/>
