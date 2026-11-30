@@ -1,0 +1,810 @@
+<title>Arp273 Coherence Lab</title>
+<!-- SPDX-License-Identifier: CERN-OHL-S-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 Denys Kachanov -->
+<!-- A behavioural model of the protocol of docs/design/caches-power.md (ADR 022, ADR 023), not of the RTL. -->
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* layout: toolbar on top; block view + side panel; drive controls; sequence chart full width */
+:root {
+  --bg: #F3F5F2; --panel: #FFFFFF; --ink: #18202B; --muted: #5B6573; --line: #D3DAD6; --soft: #E9EEEB;
+  --accent: #1F7A75; --warn: #B5462F; --ok: #23896A;
+  --req: #2F63C9; --snp: #C8721E; --rsp: #23896A; --gnt: #7D4FC0; --mem: #7B838C;
+  --stI: #E3E7EA; --stS: #CDEBE4; --stM: #F6D9A8; --stT: #E2D6F3;
+  --pRUN: #D6E4F5; --pCG: #CDEBE4; --pFLUSH: #F6D9A8; --pRET: #F3C9A9; --pOFF: #D9DCDF; --pWAKE: #E2D6F3;
+  --sans: 'IBM Plex Sans', 'Segoe UI', Arial, sans-serif;
+  --mono: 'JetBrains Mono', 'DejaVu Sans Mono', Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #10161E; --panel: #18212C; --ink: #E6EBEF; --muted: #9AA7B3; --line: #2C3946; --soft: #1F2A36;
+  --accent: #4FB8B0; --warn: #E57A60; --ok: #4CC39A;
+  --req: #6D98EE; --snp: #E79A52; --rsp: #4CC39A; --gnt: #A788E0; --mem: #9AA3AD;
+  --stI: #26313D; --stS: #1E4740; --stM: #5A4420; --stT: #3C2F57;
+  --pRUN: #22385A; --pCG: #1E4740; --pFLUSH: #5A4420; --pRET: #5E3A22; --pOFF: #2B323A; --pWAKE: #3C2F57;
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #10161E; --panel: #18212C; --ink: #E6EBEF; --muted: #9AA7B3; --line: #2C3946; --soft: #1F2A36;
+  --accent: #4FB8B0; --warn: #E57A60; --ok: #4CC39A;
+  --req: #6D98EE; --snp: #E79A52; --rsp: #4CC39A; --gnt: #A788E0; --mem: #9AA3AD;
+  --stI: #26313D; --stS: #1E4740; --stM: #5A4420; --stT: #3C2F57;
+  --pRUN: #22385A; --pCG: #1E4740; --pFLUSH: #5A4420; --pRET: #5E3A22; --pOFF: #2B323A; --pWAKE: #3C2F57;
+  color-scheme: dark }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 14px; margin: 0; }
+.wrap { padding-block: 16px 32px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); max-width: 1440px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
+h1 { font-size: 22px; font-weight: 600; margin: 0; letter-spacing: -0.2px; }
+.sub { color: var(--muted); font-size: 13px; }
+.mono { font-family: var(--mono); }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.bar .grp { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.bar .sep { width: 1px; align-self: stretch; background: var(--line); }
+button, select { font: inherit; font-size: 13px; color: var(--ink); background: var(--soft); border: 1px solid var(--line); border-radius: 7px; padding: 5px 10px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 600; }
+button:disabled { opacity: 0.45; cursor: default; }
+label.lbl { font-size: 12px; color: var(--muted); }
+input[type=range] { accent-color: var(--accent); }
+#slider { flex: 1; min-width: 160px; }
+.cyc { font-family: var(--mono); font-size: 13px; min-width: 92px; text-align: right; font-variant-numeric: tabular-nums; }
+.scen { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 10px; padding: 10px 14px; }
+.scen b { font-weight: 600; }
+.scen p { margin: 4px 0 0; color: var(--muted); max-width: 110ch; line-height: 1.45; }
+.main { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+@media (max-width: 980px) { .main { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.card h2 { font-size: 13px; font-weight: 600; margin: 0 0 8px; color: var(--muted); letter-spacing: 0.4px; text-transform: uppercase; }
+.svgbox { overflow-x: auto; }
+#blocks { width: 100%; min-width: 640px; height: auto; display: block; }
+.side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.checks { display: flex; flex-direction: column; gap: 6px; }
+.chk { display: flex; justify-content: space-between; gap: 8px; align-items: center; font-size: 13px; }
+.badge { font-family: var(--mono); font-size: 12px; padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
+.badge.ok { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+.badge.bad { background: color-mix(in srgb, var(--warn) 20%, transparent); color: var(--warn); }
+table.ctr { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+table.ctr th, table.ctr td { text-align: right; padding: 3px 4px; border-bottom: 1px solid var(--line); }
+table.ctr th:first-child, table.ctr td:first-child { text-align: left; }
+table.ctr th { color: var(--muted); font-weight: 500; }
+#log { font-family: var(--mono); font-size: 12px; line-height: 1.5; height: 300px; overflow-y: auto; white-space: pre-wrap; word-break: break-word; }
+#log .c { color: var(--muted); }
+#log .err { color: var(--warn); font-weight: 600; }
+#log .home { color: var(--accent); }
+#log .pwr { color: var(--snp); }
+.drive { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.drv { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.drv .t { font-weight: 600; font-size: 13px; }
+.drv .row { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+.drv button { padding: 3px 8px; font-size: 12px; }
+.drv .k { font-size: 11px; color: var(--muted); width: 48px; }
+#seqbox { overflow: auto; max-height: 460px; border-top: 1px solid var(--line); }
+#seq { display: block; min-width: 640px; width: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); }
+.legend i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+.foot { color: var(--muted); font-size: 12px; line-height: 1.5; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+
+<div class="wrap">
+<header>
+  <h1>Arp273 Coherence Lab</h1>
+  <span class="sub">MSI through the home node, four channels, and the power states of each hart: a behavioural model of the design in <span class="mono">docs/design/caches-power.md</span>.</span>
+</header>
+
+<div class="bar" role="toolbar" aria-label="Simulation controls">
+  <div class="grp">
+    <label class="lbl" for="scen">Scenario</label>
+    <select id="scen"></select>
+    <button id="load" class="primary">Load and run</button>
+  </div>
+  <div class="sep"></div>
+  <div class="grp">
+    <label class="lbl" for="nh">Harts</label>
+    <select id="nh"><option value="2">2</option><option value="4">4</option></select>
+  </div>
+  <div class="sep"></div>
+  <div class="grp">
+    <button id="reset" title="Back to cycle 0, empty caches">Reset</button>
+    <button id="back" title="One cycle back (←)">◀ Cycle</button>
+    <button id="play" title="Run or pause (space)">Run</button>
+    <button id="fwd" title="One cycle forward (→)">Cycle ▶</button>
+    <label class="lbl" for="speed">Speed</label>
+    <input id="speed" type="range" min="1" max="20" value="6" aria-label="Cycles per second">
+  </div>
+  <div class="grp" style="flex:1; min-width: 220px">
+    <input id="slider" type="range" min="0" max="0" value="0" aria-label="Cycle">
+    <span class="cyc" id="cyc">cycle 0</span>
+  </div>
+</div>
+
+<div class="scen" id="scdesc"></div>
+
+<div class="main">
+  <div class="card">
+    <h2>Agents, interconnect, home</h2>
+    <div class="svgbox"><svg id="blocks" viewBox="0 0 1000 600" role="img" aria-label="Block view of the agents, the messages in flight and the home node"></svg></div>
+    <div class="legend">
+      <span><i style="background:var(--req)"></i>REQ agent → home</span>
+      <span><i style="background:var(--snp)"></i>SNP home → agent</span>
+      <span><i style="background:var(--rsp)"></i>RSP agent → home</span>
+      <span><i style="background:var(--gnt)"></i>GNT home → agent</span>
+      <span><i style="background:var(--mem)"></i>DRAM</span>
+    </div>
+  </div>
+  <div class="side">
+    <div class="card">
+      <h2>Checks, every cycle</h2>
+      <div class="checks" id="checks"></div>
+    </div>
+    <div class="card">
+      <h2>Counters</h2>
+      <table class="ctr" id="ctr"></table>
+    </div>
+    <div class="card">
+      <h2>Event log</h2>
+      <div id="log" aria-live="polite"></div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Drive it yourself (line <select id="line" aria-label="Cache line"><option>A</option><option>B</option><option>C</option><option>D</option></select>)</h2>
+  <div class="drive" id="drive"></div>
+</div>
+
+<div class="card">
+  <h2>Message sequence (time runs down; click to jump to a cycle)</h2>
+  <div id="seqbox"><svg id="seq" viewBox="0 0 1000 200" role="img" aria-label="Sequence chart of every message"></svg></div>
+</div>
+
+<p class="foot">Model assumptions: every hop takes 3 cycles and messages between two agents keep their order; the L2 starts empty and reads DRAM on its first touch of a line; one L2 bank; L1 holds the four lines A–D (no capacity misses, evict by hand); stores write a new number each time so every value is unique. The checks are the ones the RTL tests will run: single writer or many readers (SWMR), the directory agrees with the L1s whenever nothing is in flight for a line, and every load returns the newest store in the order the home serialised. This page models the protocol of the design, not the RTL; once the RTL exists the same view can be fed from a simulation trace, as <span class="mono">make pipeview</span> is.</p>
+</div>
+
+<script>
+/*MODEL-START*/
+const LINES = ['A', 'B', 'C', 'D'];
+const ADDR = { A: '0x8000_0000', B: '0x8000_0040', C: '0x8000_0080', D: '0x8000_00C0' };
+const HOP = 3, DRAM_REQ = 2, DRAM_LAT = 6, L2_TT = 4;
+const CH_OF = {
+  GetS: 'REQ', GetM: 'REQ', PutS: 'REQ', PutM: 'REQ', ReadOnce: 'REQ', WriteOnce: 'REQ', Atomic: 'REQ', Offline: 'REQ', Online: 'REQ',
+  Inv: 'SNP', Downgrade: 'SNP', Recall: 'SNP',
+  InvAck: 'RSP', SnpData: 'RSP', SnpAck: 'RSP',
+  Data: 'GNT', GrantM: 'GNT', PutAck: 'GNT', ReadData: 'GNT', WriteAck: 'GNT', AtomicResp: 'GNT', OfflineAck: 'GNT', OnlineAck: 'GNT',
+  ReadLine: 'MEM', LineData: 'MEM'
+};
+
+function newState(nh) {
+  const st = { nh, cyc: 0, wseq: 0, mid: 0, l1: [], gpu: { ops: [], pend: null, last: [] },
+    home: { dir: {}, q: [], tt: {}, resv: {}, offline: [], st: { busy: 0, blocked: 0, dramR: 0, recalls: 0, invs: 0, downgrades: 0, txns: 0 } },
+    dram: {}, gold: {}, net: [], msgs: [], log: [], errs: [], sched: [], pev: [], ok: { swmr: true, dir: true, val: true } };
+  for (let k = 0; k < nh; k++) st.l1.push({ lines: Object.fromEntries(LINES.map(l => [l, { s: 'I', v: 0 }])), ops: [], pend: null,
+    pwr: 'RUN', flush: null, irq: false, last: '', stat: { hit: 0, miss: 0, upg: 0, snp: 0 } });
+  for (const l of LINES) { st.home.dir[l] = { s: 'I', sh: [], own: -1, l2: false, v: 0 }; st.dram[l] = 0; st.gold[l] = 0; }
+  return st;
+}
+const name = (st, a) => a === 'H' ? 'home' : a === 'M' ? 'DRAM' : a === st.nh ? 'GPU' : 'L1D' + a;
+function log(st, t, k) { st.log.push({ c: st.cyc, t, k: k || '' }); }
+function err(st, t) { st.errs.push({ c: st.cyc, t }); log(st, '✗ ' + t, 'err'); }
+function pev(st, who, t) { st.pev.push({ c: st.cyc, who, t }); }
+function send(st, src, dst, kind, line, extra) {
+  const ch = CH_OF[kind];
+  const lat = ch === 'MEM' ? (src === 'H' ? DRAM_REQ : DRAM_LAT) : HOP;
+  const m = Object.assign({ id: ++st.mid, ch, src, dst, kind, line, t0: st.cyc, t1: st.cyc + lat }, extra || {});
+  st.net.push(m);
+  st.msgs.push({ id: m.id, ch, src, dst, kind, line, t0: m.t0, t1: m.t1, v: m.v, g: m.g, op: m.op });
+  return m;
+}
+const tkey = m => m.line || ('pw' + m.src);
+
+function tick(st) {
+  const due = st.sched.filter(a => a.at <= st.cyc);
+  st.sched = st.sched.filter(a => a.at > st.cyc);
+  for (const a of due) applyAction(st, a);
+  const arr = st.net.filter(m => m.t1 <= st.cyc).sort((a, b) => a.id - b.id);
+  st.net = st.net.filter(m => m.t1 > st.cyc);
+  for (const m of arr) deliver(st, m);
+  homeStep(st);
+  for (let k = 0; k < st.nh; k++) l1Step(st, k);
+  gpuStep(st);
+  check(st);
+  st.cyc++;
+}
+
+function applyAction(st, a) {
+  if (a.who === 'gpu') { st.gpu.ops.push({ kind: a.kind, line: a.line }); return; }
+  const c = st.l1[a.who];
+  if (a.kind === 'irq') { wake(st, a.who); return; }
+  if (a.kind === 'irqp') { c.irq = !c.irq; log(st, `hart${a.who}: interrupt line ${c.irq ? 'raised (pending, not taken in this model)' : 'lowered'}`, 'pwr'); return; }
+  c.ops.push({ kind: a.kind, line: a.line });
+}
+
+function deliver(st, m) {
+  if (m.dst === 'M') { send(st, 'M', 'H', 'LineData', m.line, { v: st.dram[m.line] }); return; }
+  if (m.dst === 'H') {
+    if (m.ch === 'REQ') { st.home.q.push(m); return; }
+    if (m.ch === 'RSP') { homeRsp(st, m); return; }
+    if (m.kind === 'LineData') { homeDram(st, m); return; }
+  }
+  if (m.dst === st.nh) gpuRecv(st, m); else l1Recv(st, m.dst, m);
+}
+
+/* ---------- home node ---------- */
+function homeStep(st) {
+  const h = st.home;
+  if (Object.keys(h.tt).length) h.st.busy++;
+  if (!h.q.length) return;
+  const m = h.q[0];
+  if (h.tt[tkey(m)] || Object.keys(h.tt).length >= L2_TT) {
+    h.st.blocked++;
+    if (!m.blk) { m.blk = 1; log(st, `home: ${m.kind} ${m.line || ''} from ${name(st, m.src)} waits: line busy${h.q.length > 1 ? ', and blocks the queue behind it' : ''}`, 'home'); }
+    return;
+  }
+  h.q.shift();
+  startTxn(st, m);
+}
+function startTxn(st, m) {
+  const h = st.home, r = m.src;
+  const t = { key: tkey(m), line: m.line, kind: m.kind, r, v: m.v, op: m.op, need: [], phase: 'start' };
+  h.tt[t.key] = t; h.st.txns++;
+  log(st, `home: starts ${m.kind}${m.op ? '.' + m.op : ''} ${m.line || ''} for ${name(st, r)}`, 'home');
+  if (['PutS', 'PutM', 'Offline', 'Online'].includes(m.kind)) { finish(st, t); return; }
+  if (m.kind === 'Atomic' && m.op === 'sc') {
+    t.ok = h.resv[r] === m.line;
+    if (!t.ok) { finish(st, t); return; }
+  }
+  const d = h.dir[m.line];
+  if (!d.l2) { t.phase = 'dram'; h.st.dramR++; send(st, 'H', 'M', 'ReadLine', m.line); log(st, `home: L2 miss on ${m.line}, reads DRAM`, 'home'); return; }
+  snoopPhase(st, t);
+}
+function snoopPhase(st, t) {
+  const h = st.home, d = h.dir[t.line], r = t.r;
+  let targets = [], kind = null;
+  const writes = t.kind === 'GetM' || t.kind === 'WriteOnce' || (t.kind === 'Atomic' && t.op !== 'lr');
+  if (d.s === 'M') {
+    if (t.kind === 'GetS') { if (d.own !== r) { targets = [d.own]; kind = 'Downgrade'; } }
+    else if (t.kind === 'GetM') { if (d.own !== r) { targets = [d.own]; kind = 'Recall'; } }
+    else { targets = [d.own]; kind = 'Recall'; }
+  } else if (d.s === 'S' && writes) {
+    targets = d.sh.filter(a => !(t.kind === 'GetM' && a === r)); kind = 'Inv';
+  }
+  if (!targets.length) { finish(st, t); return; }
+  t.phase = 'snoop'; t.need = targets.slice(); t.snp = kind;
+  for (const a of targets) {
+    send(st, 'H', a, kind, t.line);
+    if (kind === 'Recall') h.st.recalls++; else if (kind === 'Inv') h.st.invs++; else h.st.downgrades++;
+  }
+}
+function homeDram(st, m) {
+  const t = st.home.tt[m.line], d = st.home.dir[m.line];
+  d.l2 = true; d.v = m.v;
+  log(st, `home: ${m.line} filled from DRAM (${m.v})`, 'home');
+  snoopPhase(st, t);
+}
+function homeRsp(st, m) {
+  const h = st.home, t = h.tt[m.line];
+  if (!t || !t.need.includes(m.src)) { err(st, `home: unexpected ${m.kind} ${m.line} from ${name(st, m.src)}`); return; }
+  if (m.kind === 'SnpData') {
+    h.dir[m.line].v = m.v;
+    if (m.v !== st.gold[m.line]) err(st, `SnpData ${m.line}=${m.v} is not the newest value ${st.gold[m.line]}`);
+  }
+  t.need = t.need.filter(a => a !== m.src);
+  if (!t.need.length) finish(st, t);
+}
+function clearResv(st, line, keep) {
+  const h = st.home;
+  for (const a of Object.keys(h.resv)) if (h.resv[a] === line && +a !== keep) { delete h.resv[a]; log(st, `home: reservation of ${name(st, +a)} on ${line} cleared by a write`, 'home'); }
+}
+function finish(st, t) {
+  const h = st.home, r = t.r;
+  const d = t.line ? h.dir[t.line] : null;
+  switch (t.kind) {
+    case 'GetS':
+      if (d.s === 'M') { d.sh = [d.own, r]; d.own = -1; } else if (!d.sh.includes(r)) d.sh.push(r);
+      d.s = 'S'; send(st, 'H', r, 'Data', t.line, { v: d.v, g: 'S' }); break;
+    case 'GetM': {
+      const upg = d.s === 'S' && d.sh.includes(r);
+      d.s = 'M'; d.own = r; d.sh = []; clearResv(st, t.line, r);
+      if (upg) send(st, 'H', r, 'GrantM', t.line); else send(st, 'H', r, 'Data', t.line, { v: d.v, g: 'M' });
+      break; }
+    case 'PutS':
+      d.sh = d.sh.filter(a => a !== r); if (d.s === 'S' && !d.sh.length) d.s = 'I';
+      send(st, 'H', r, 'PutAck', t.line); break;
+    case 'PutM':
+      if (d.s === 'M' && d.own === r) {
+        d.v = t.v; d.s = 'I'; d.own = -1;
+        if (t.v !== st.gold[t.line]) err(st, `PutM ${t.line}=${t.v} is not the newest value`);
+        log(st, `home: ${t.line} written back to L2 (${t.v})`, 'home');
+      } else {
+        d.sh = d.sh.filter(a => a !== r); if (d.s === 'S' && !d.sh.length) d.s = 'I';
+        log(st, `home: PutM ${t.line} from ${name(st, r)} is stale (its data already came with SnpData), only acknowledged`, 'home');
+      }
+      send(st, 'H', r, 'PutAck', t.line); break;
+    case 'ReadOnce':
+      if (d.s === 'M') { d.s = 'I'; d.own = -1; }
+      if (d.v !== st.gold[t.line]) err(st, `ReadOnce ${t.line} would return a stale ${d.v}`);
+      send(st, 'H', r, 'ReadData', t.line, { v: d.v }); break;
+    case 'WriteOnce':
+      d.s = 'I'; d.sh = []; d.own = -1; d.v = t.v; st.gold[t.line] = t.v; clearResv(st, t.line, r);
+      send(st, 'H', r, 'WriteAck', t.line); break;
+    case 'Atomic':
+      if (t.op === 'lr') {
+        if (d.s === 'M') { d.s = 'I'; d.own = -1; }
+        h.resv[r] = t.line; send(st, 'H', r, 'AtomicResp', t.line, { v: d.v, op: 'lr' });
+      } else if (t.op === 'sc') {
+        delete h.resv[r];
+        if (t.ok) { d.s = 'I'; d.sh = []; d.own = -1; d.v = t.v; st.gold[t.line] = t.v; clearResv(st, t.line, r); }
+        send(st, 'H', r, 'AtomicResp', t.line, { v: t.ok ? 0 : 1, op: 'sc' });
+      } else {
+        const old = d.v;
+        if (old !== st.gold[t.line]) err(st, `Atomic ${t.line} reads a stale ${old}`);
+        d.s = 'I'; d.sh = []; d.own = -1; d.v = old + 1; st.gold[t.line] = d.v; clearResv(st, t.line, r);
+        send(st, 'H', r, 'AtomicResp', t.line, { v: old, op: 'add' });
+      }
+      break;
+    case 'Offline': {
+      if (!h.offline.includes(r)) h.offline.push(r);
+      delete h.resv[r];
+      for (const l of LINES) { const e = h.dir[l]; if (e.own === r || e.sh.includes(r)) err(st, `Offline from ${name(st, r)} while the directory still lists it on ${l}`); }
+      send(st, 'H', r, 'OfflineAck', null); break; }
+    case 'Online':
+      h.offline = h.offline.filter(a => a !== r);
+      send(st, 'H', r, 'OnlineAck', null); break;
+  }
+  delete h.tt[t.key];
+}
+
+/* ---------- L1D of a hart ---------- */
+function l1Step(st, k) {
+  const c = st.l1[k];
+  if (c.pwr === 'FLUSH') { flushStep(st, k); return; }
+  if (c.pwr !== 'RUN' || c.pend || !c.ops.length) return;
+  startOp(st, k, c.ops.shift());
+}
+function checkVal(st, k, line, v, what) {
+  if (v !== st.gold[line]) err(st, `hart${k} ${what} ${line} returned ${v}, newest is ${st.gold[line]}`);
+}
+function startOp(st, k, op) {
+  const c = st.l1[k], L = op.line ? c.lines[op.line] : null, l = op.line;
+  switch (op.kind) {
+    case 'ld':
+      if (L.s === 'S' || L.s === 'M') { c.stat.hit++; checkVal(st, k, l, L.v, 'load'); c.last = `ld ${l} = ${L.v} (hit)`; log(st, `hart${k}: ld ${l} hits in ${L.s}, ${L.v}`); }
+      else { c.stat.miss++; L.s = 'IS_D'; c.pend = op; send(st, k, 'H', 'GetS', l); log(st, `hart${k}: ld ${l} misses, GetS`); }
+      break;
+    case 'st':
+      op.v = ++st.wseq;
+      if (L.s === 'M') { c.stat.hit++; L.v = op.v; st.gold[l] = op.v; c.last = `st ${l} = ${op.v} (hit)`; log(st, `hart${k}: st ${l} = ${op.v} hits in M`); }
+      else if (L.s === 'S') { c.stat.miss++; c.stat.upg++; L.s = 'SM_D'; c.pend = op; send(st, k, 'H', 'GetM', l); log(st, `hart${k}: st ${l} needs an upgrade S → M, GetM`); }
+      else { c.stat.miss++; L.s = 'IM_D'; c.pend = op; send(st, k, 'H', 'GetM', l); log(st, `hart${k}: st ${l} misses, GetM`); }
+      break;
+    case 'amo': c.pend = op; send(st, k, 'H', 'Atomic', l, { op: 'add' }); log(st, `hart${k}: amoadd ${l}, 1 goes to the home`); break;
+    case 'lr': c.pend = op; send(st, k, 'H', 'Atomic', l, { op: 'lr' }); log(st, `hart${k}: lr ${l} goes to the home`); break;
+    case 'sc': op.v = ++st.wseq; c.pend = op; send(st, k, 'H', 'Atomic', l, { op: 'sc', v: op.v }); log(st, `hart${k}: sc ${l} = ${op.v} goes to the home`); break;
+    case 'evict':
+      if (L.s === 'M') { L.s = 'MI_A'; c.pend = op; send(st, k, 'H', 'PutM', l, { v: L.v }); log(st, `hart${k}: evicts dirty ${l}, PutM`); }
+      else if (L.s === 'S') { L.s = 'SI_A'; c.pend = op; send(st, k, 'H', 'PutS', l); log(st, `hart${k}: evicts clean ${l}, PutS`); }
+      else log(st, `hart${k}: ${l} is not in the L1, nothing to evict`);
+      break;
+    case 'wfi':
+      if (c.irq) { log(st, `hart${k}: WFI with an interrupt pending does not sleep`, 'pwr'); break; }
+      c.pwr = 'CG'; pev(st, k, 'CLOCK_GATED');
+      log(st, `hart${k}: WFI in WB, pmu pwr_req CLOCK_GATED → accept; core clock stops, L1 clock runs`, 'pwr'); break;
+    case 'suspend': case 'stop': {
+      const target = op.kind === 'stop' ? 'OFF' : 'RET';
+      if (c.irq) { log(st, `hart${k}: pmu pwr_req ${target} → deny (interrupt pending); stays in RUN`, 'pwr'); pev(st, k, 'deny'); break; }
+      c.pwr = 'FLUSH'; c.flush = { target, list: LINES.slice(), acks: 0, off: false };
+      pev(st, k, 'flush');
+      log(st, `hart${k}: hart_${op.kind === 'stop' ? 'stop' : 'suspend'} → WFI → pmu pwr_req ${target}; L1I invalidated, L1D flush engine starts`, 'pwr'); break; }
+  }
+}
+function flushStep(st, k) {
+  const c = st.l1[k], f = c.flush;
+  while (f.list.length) {
+    const l = f.list.shift(), L = c.lines[l];
+    if (L.s === 'M') { L.s = 'MI_A'; f.acks++; send(st, k, 'H', 'PutM', l, { v: L.v }); return; }
+    if (L.s === 'S') { L.s = 'SI_A'; f.acks++; send(st, k, 'H', 'PutS', l); return; }
+  }
+  if (!f.acks && !f.off) { f.off = true; send(st, k, 'H', 'Offline', null); log(st, `hart${k}: L1D empty, Offline to the home`, 'pwr'); }
+}
+function wake(st, k) {
+  const c = st.l1[k];
+  if (c.pwr === 'CG') { c.pwr = 'RUN'; pev(st, k, 'RUN'); log(st, `hart${k}: interrupt, core clock ungated, continues after WFI`, 'pwr'); }
+  else if (c.pwr === 'RET' || c.pwr === 'OFF') {
+    const was = c.pwr; c.pwr = 'WAKE'; pev(st, k, 'wake');
+    send(st, k, 'H', 'Online', null);
+    log(st, `hart${k}: interrupt in wake_mask; pmu releases clocks${was === 'OFF' ? ' and reset' : ''}, isolation off, Online`, 'pwr');
+    c.was = was;
+  } else log(st, `hart${k}: interrupt while ${c.pwr}: nothing to wake`, 'pwr');
+}
+function l1Recv(st, k, m) {
+  const c = st.l1[k], L = m.line ? c.lines[m.line] : null, l = m.line;
+  if (m.ch === 'SNP') {
+    c.stat.snp++;
+    if (c.pwr === 'RET' || c.pwr === 'OFF') err(st, `snoop ${m.kind} ${l} reached hart${k}, which is Offline`);
+    const note = c.pwr === 'CG' ? ' (core clock gated: the L1 answers by itself)' : c.pwr === 'FLUSH' ? ' (during the flush)' : '';
+    const was = L.s;
+    if (m.kind === 'Inv') {
+      if (L.s === 'S') L.s = 'I'; else if (L.s === 'SM_D') L.s = 'IM_D'; else if (L.s === 'SI_A') L.s = 'II_A'; else if (L.s === 'IS_D') L.s = 'IS_D_I';
+      send(st, k, 'H', 'InvAck', l);
+    } else if (m.kind === 'Downgrade') {
+      if (L.s === 'M') { L.s = 'S'; send(st, k, 'H', 'SnpData', l, { v: L.v }); }
+      else if (L.s === 'MI_A') { L.s = 'SI_A'; send(st, k, 'H', 'SnpData', l, { v: L.v }); }
+      else { err(st, `Downgrade ${l} to hart${k} in ${L.s}`); send(st, k, 'H', 'SnpAck', l); }
+    } else if (m.kind === 'Recall') {
+      if (L.s === 'M') { L.s = 'I'; send(st, k, 'H', 'SnpData', l, { v: L.v }); }
+      else if (L.s === 'MI_A') { L.s = 'II_A'; send(st, k, 'H', 'SnpData', l, { v: L.v }); }
+      else { if (L.s === 'S') L.s = 'I'; send(st, k, 'H', 'SnpAck', l); }
+    }
+    log(st, `hart${k}: ${m.kind} ${l}: ${was} → ${L.s}${note}`);
+    return;
+  }
+  const op = c.pend;
+  switch (m.kind) {
+    case 'Data':
+      if (m.g === 'S') {
+        L.v = m.v; L.s = L.s === 'IS_D_I' ? 'I' : 'S';
+        checkVal(st, k, l, m.v, 'load'); c.last = `ld ${l} = ${m.v}`; c.pend = null;
+        log(st, `hart${k}: Data(S) ${l} = ${m.v}, load done`);
+      } else { L.v = m.v; L.s = 'M'; doStore(st, k, 'Data(M)'); }
+      break;
+    case 'GrantM': L.s = 'M'; doStore(st, k, 'GrantM'); break;
+    case 'PutAck':
+      L.s = 'I';
+      if (c.pwr === 'FLUSH') c.flush.acks--; else { c.pend = null; c.last = `evicted ${l}`; }
+      log(st, `hart${k}: PutAck ${l}, line invalid`); break;
+    case 'AtomicResp':
+      c.pend = null;
+      if (m.op === 'add') c.last = `amoadd ${l}: old ${m.v}`;
+      else if (m.op === 'lr') c.last = `lr ${l} = ${m.v}, reserved`;
+      else c.last = `sc ${l}: ${m.v === 0 ? 'success' : 'fail'}`;
+      log(st, `hart${k}: ${c.last}`); break;
+    case 'OfflineAck':
+      c.pwr = c.flush.target; c.flush = null; pev(st, k, c.pwr);
+      log(st, `hart${k}: OfflineAck; pmu: accept, isolation on, clocks stopped${c.pwr === 'OFF' ? ', domain in reset (outputs poisoned)' : ', registers kept'}`, 'pwr'); break;
+    case 'OnlineAck':
+      c.pwr = 'RUN'; pev(st, k, 'RUN');
+      log(st, `hart${k}: OnlineAck; ${c.was === 'OFF' ? 'warm boot from resume_addr' : 'continues after WFI'}`, 'pwr'); break;
+    default: err(st, `hart${k} got an unexpected ${m.kind}`);
+  }
+  if (op && op.kind === 'evict' && !c.pend) { /* done */ }
+}
+function doStore(st, k, via) {
+  const c = st.l1[k], op = c.pend, L = c.lines[op.line];
+  L.v = op.v; st.gold[op.line] = op.v; c.pend = null; c.last = `st ${op.line} = ${op.v}`;
+  log(st, `hart${k}: ${via} ${op.line}, store ${op.v} done in M`);
+}
+
+/* ---------- I/O-coherent agent (GPU / DMA) ---------- */
+function gpuStep(st) {
+  const g = st.gpu;
+  if (g.pend || !g.ops.length) return;
+  const op = g.ops.shift(); g.pend = op;
+  if (op.kind === 'ro') { send(st, st.nh, 'H', 'ReadOnce', op.line); log(st, `GPU: ReadOnce ${op.line}`); }
+  if (op.kind === 'wo') { op.v = ++st.wseq; send(st, st.nh, 'H', 'WriteOnce', op.line, { v: op.v }); log(st, `GPU: WriteOnce ${op.line} = ${op.v}`); }
+  if (op.kind === 'amo') { send(st, st.nh, 'H', 'Atomic', op.line, { op: 'add' }); log(st, `GPU: Atomic add ${op.line}, 1`); }
+}
+function gpuRecv(st, m) {
+  const g = st.gpu;
+  const r = m.kind === 'ReadData' ? `ReadOnce ${m.line} = ${m.v}` : m.kind === 'WriteAck' ? `WriteOnce ${m.line} acknowledged` : `Atomic ${m.line}: old ${m.v}`;
+  g.last.unshift(r); g.last = g.last.slice(0, 3); g.pend = null;
+  log(st, `GPU: ${r}`);
+}
+
+/* ---------- checks ---------- */
+function check(st) {
+  const h = st.home;
+  for (const l of LINES) {
+    const M = [], S = [];
+    st.l1.forEach((c, k) => { const s = c.lines[l].s; if (s === 'M') M.push(k); if (s === 'S' || s === 'SM_D') S.push(k); });
+    if (M.length > 1 || (M.length && S.length)) { if (st.ok.swmr) err(st, `SWMR violated on ${l}`); st.ok.swmr = false; }
+    const quiet = !h.tt[l] && !st.net.some(m => m.line === l) && !h.q.some(m => m.line === l);
+    if (quiet) {
+      const d = h.dir[l];
+      const sh = d.sh.slice().sort().join(), s2 = S.slice().sort().join();
+      const agree = d.s === 'M' ? (M.length === 1 && M[0] === d.own && !S.length) : d.s === 'S' ? (!M.length && sh === s2) : (!M.length && !S.length);
+      if (!agree) { if (st.ok.dir) err(st, `directory disagrees with the L1s on ${l}`); st.ok.dir = false; }
+    }
+  }
+  if (st.errs.length) st.ok.val = st.ok.val && !st.errs.some(e => /returned|stale|newest/.test(e.t));
+}
+function idle(st) {
+  return !st.net.length && !st.home.q.length && !Object.keys(st.home.tt).length && !st.sched.length && !st.gpu.ops.length && !st.gpu.pend &&
+    st.l1.every(c => (!c.ops.length || ['CG', 'RET', 'OFF'].includes(c.pwr)) && !c.pend && c.pwr !== 'FLUSH' && c.pwr !== 'WAKE');
+}
+
+const SCENARIOS = [
+  { id: 'share', t: 'Read sharing', d: 'Two harts load the same line. The first load misses in L2 too, so the home reads DRAM; the second is served from L2 and both end in S.',
+    a: [[0, 0, 'ld', 'A'], [1, 1, 'ld', 'A']] },
+  { id: 'recall', t: 'Store to a line owned elsewhere: four hops', d: 'hart0 writes A and holds it in M. hart1 then writes A: GetM to the home, Recall to hart0, SnpData back with the dirty value, Data(M) to hart1. hart0 then reads A: the home downgrades hart1 (M → S) and both share it.',
+    a: [[0, 0, 'st', 'A'], [16, 1, 'st', 'A'], [34, 0, 'ld', 'A']] },
+  { id: 'upgrade', t: 'Upgrade S → M with invalidations', d: 'Both harts share A. hart0 writes it: the home invalidates hart1, waits for its InvAck and answers GrantM without data, because hart0 already holds the line.',
+    a: [[0, 0, 'ld', 'A'], [1, 1, 'ld', 'A'], [16, 0, 'st', 'A']] },
+  { id: 'race', t: 'Two stores race, one line', d: 'Both harts write A in the same cycle. The home serialises them: the second GetM waits in the queue until the first transaction ends, then recalls the line from the winner.',
+    a: [[0, 0, 'st', 'A'], [0, 1, 'st', 'A']] },
+  { id: 'hol', t: 'Head-of-line blocking at the home', d: 'Two GetM to A and then a GPU ReadOnce to B. B is free, but the GPU request waits behind the second GetM, which waits for A. Correct but slow; the home counts these blocked cycles.',
+    a: [[0, 0, 'st', 'A'], [0, 1, 'st', 'A'], [1, 'gpu', 'ro', 'B']] },
+  { id: 'evict', t: 'Race: eviction against a recall', d: 'hart0 holds A dirty and evicts it (PutM) just as hart1 asks for it. The Recall reaches hart0 in MI_A; hart0 returns the data with SnpData. Its PutM arrives later, finds that hart0 is no longer the owner, and is only acknowledged.',
+    a: [[0, 0, 'st', 'A'], [15, 1, 'st', 'A'], [16, 0, 'evict', 'A']] },
+  { id: 'gpuwo', t: 'GPU WriteOnce over a dirty CPU line', d: 'hart0 holds A dirty. The GPU writes A with WriteOnce: the home recalls hart0’s copy first, then writes. hart0’s next load misses and sees the GPU’s value.',
+    a: [[0, 0, 'st', 'A'], [16, 'gpu', 'wo', 'A'], [34, 0, 'ld', 'A']] },
+  { id: 'amo', t: 'Far atomics, contended', d: 'Both harts and the GPU add 1 to A at the same time. Every atomic runs in the home, one after another: the sum is exact and no L1 holds the line afterwards.',
+    a: [[0, 0, 'amo', 'A'], [0, 1, 'amo', 'A'], [0, 'gpu', 'amo', 'A'], [3, 0, 'ld', 'A']] },
+  { id: 'lrsc', t: 'LR/SC contention', d: 'Both harts take a reservation on A with LR, then both try SC. The first SC writes and clears the other reservation, so the second SC fails.',
+    a: [[0, 0, 'lr', 'A'], [0, 1, 'lr', 'A'], [1, 0, 'sc', 'A'], [1, 1, 'sc', 'A']] },
+  { id: 'cg', t: 'A sleeping core still answers snoops', d: 'hart1 writes A and executes WFI: its core clock stops (CLOCK_GATED), its L1 clock does not. hart0 reads A, and hart1’s L1 answers the Downgrade without waking the core. A timer interrupt then wakes hart1.',
+    a: [[0, 1, 'st', 'A'], [10, 1, 'wfi', null], [14, 0, 'ld', 'A'], [34, 1, 'irq', null]] },
+  { id: 'off', t: 'A hart goes OFF and comes back', d: 'hart1 dirties A and reads B, then calls hart_stop: the flush engine sends PutM for A and PutS for B, then Offline. hart0 reads A: the home has the data and snoops nobody. An interrupt wakes hart1: Online, then a warm boot.',
+    a: [[0, 1, 'st', 'A'], [1, 1, 'ld', 'B'], [22, 1, 'stop', null], [52, 0, 'ld', 'A'], [70, 1, 'irq', null], [80, 1, 'ld', 'A']] },
+  { id: 'deny', t: 'Power request denied', d: 'An interrupt is pending on hart1 when it asks for RETENTION: the domain denies and stays in RUN. After the line is lowered, the same request is accepted.',
+    a: [[0, 1, 'st', 'B'], [10, 1, 'irqp', null], [12, 1, 'suspend', null], [20, 1, 'irqp', null], [22, 1, 'suspend', null], [56, 1, 'irq', null]] }
+];
+function loadScenario(st, sc) {
+  for (const [at, who, kind, line] of sc.a) if (who === 'gpu' || who < st.nh) st.sched.push({ at, who, kind, line });
+}
+/*MODEL-END*/
+
+/* ---------- view ---------- */
+const $ = id => document.getElementById(id);
+const VB = 1000;
+let hist = [], T = 0, playing = false, lastTs = 0, acc = 0, curScen = null, raf = 0;
+const cvar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+function cur() { return JSON.parse(hist[T]); }
+function resetSim(keepScen) {
+  hist = [JSON.stringify(newState(+$('nh').value))]; T = 0;
+  if (!keepScen) curScen = null;
+  render();
+}
+function advance() {
+  if (T < hist.length - 1) { T++; return true; }
+  const st = cur();
+  if (idle(st)) return false;
+  tick(st); hist.push(JSON.stringify(st)); T++;
+  return true;
+}
+function act(who, kind) {
+  const st = cur();
+  hist = hist.slice(0, T + 1);
+  st.sched.push({ at: st.cyc, who, kind, line: ['ld', 'st', 'amo', 'lr', 'sc', 'evict', 'ro', 'wo'].includes(kind) ? $('line').value : null });
+  hist[T] = JSON.stringify(st);
+  setPlay(true);
+}
+function setPlay(p) { playing = p; $('play').textContent = p ? 'Pause' : 'Run'; if (p) { lastTs = 0; acc = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(loop); } else render(); }
+function loop(ts) {
+  if (!playing) return;
+  const iv = 1000 / +$('speed').value;
+  if (lastTs) acc += ts - lastTs;
+  lastTs = ts;
+  while (acc >= iv) { acc -= iv; if (!advance()) { setPlay(false); return; } }
+  render(Math.min(acc / iv, 1));
+  raf = requestAnimationFrame(loop);
+}
+
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const stFill = s => s === 'I' ? 'var(--stI)' : s === 'S' ? 'var(--stS)' : s === 'M' ? 'var(--stM)' : 'var(--stT)';
+const pFill = p => ({ RUN: 'var(--pRUN)', CG: 'var(--pCG)', FLUSH: 'var(--pFLUSH)', RET: 'var(--pRET)', OFF: 'var(--pOFF)', WAKE: 'var(--pWAKE)' })[p];
+const pName = p => ({ RUN: 'RUN', CG: 'CLOCK_GATED', FLUSH: 'flushing', RET: 'RETENTION', OFF: 'OFF', WAKE: 'waking' })[p];
+const chCol = ch => ({ REQ: 'var(--req)', SNP: 'var(--snp)', RSP: 'var(--rsp)', GNT: 'var(--gnt)', MEM: 'var(--mem)' })[ch];
+const laneOff = { REQ: -21, SNP: -7, RSP: 7, GNT: 21, MEM: 0 };
+function label(m) {
+  let s = m.kind + (m.op ? '.' + m.op : '') + (m.line ? ' ' + m.line : '');
+  if (m.kind === 'Data') s = `Data(${m.g}) ${m.line}=${m.v}`;
+  else if (m.v !== undefined && ['SnpData', 'PutM', 'ReadData', 'WriteOnce', 'AtomicResp', 'LineData'].includes(m.kind)) s += '=' + m.v;
+  return s;
+}
+
+function geom(st) {
+  const cols = st.nh + 1, gap = 14, cw = (VB - gap * (cols + 1)) / cols;
+  const cx = i => gap + i * (cw + gap);
+  return { cw, cx, cardY: 10, cardH: 205, homeX: 14, homeY: 330, homeW: 650, homeH: 262, dramX: 760, dramY: 330, dramW: 226 };
+}
+function anchor(st, g, who, other, ch) {
+  const off = laneOff[ch] || 0;
+  if (who === 'M') return [g.dramX, 372];
+  if (who === 'H') {
+    if (other === 'M') return [g.homeX + g.homeW, 372];
+    const x = g.cx(other) + g.cw / 2;
+    return [Math.max(g.homeX + 40, Math.min(g.homeX + g.homeW - 40, x)) + off, g.homeY];
+  }
+  return [g.cx(who) + g.cw / 2 + off, g.cardY + g.cardH];
+}
+function txt(x, y, s, o = {}) {
+  return `<text x="${x}" y="${y}"${o.a ? ` text-anchor="${o.a}"` : ''} font-size="${o.fs || 12}"${o.w ? ` font-weight="${o.w}"` : ''} fill="${o.f || 'var(--ink)'}"${o.m ? ' font-family="JetBrains Mono, DejaVu Sans Mono, monospace"' : ''}>${esc(s)}</text>`;
+}
+function chip(x, y, w, s, fill, o = {}) {
+  return `<rect x="${x}" y="${y - 13}" width="${w}" height="18" rx="5" fill="${fill}" stroke="var(--line)"/>` + txt(x + w / 2, y, s, { a: 'middle', fs: 11, m: 1, w: o.w });
+}
+function renderBlocks(st, frac) {
+  const g = geom(st);
+  let s = '';
+  for (let k = 0; k <= st.nh; k++) {
+    const x = g.cx(k), y = g.cardY;
+    s += `<rect x="${x}" y="${y}" width="${g.cw}" height="${g.cardH}" rx="9" fill="var(--panel)" stroke="var(--line)" stroke-width="1.5"/>`;
+    if (k < st.nh) {
+      const c = st.l1[k];
+      s += txt(x + 12, y + 22, `hart${k} · Sol + L1D`, { w: 600, fs: 13 });
+      s += `<rect x="${x + 12}" y="${y + 30}" width="${g.cw - 24}" height="20" rx="10" fill="${pFill(c.pwr)}"/>` + txt(x + g.cw / 2, y + 44, pName(c.pwr) + (c.irq ? ' · irq pending' : ''), { a: 'middle', fs: 11, w: 600 });
+      const busy = c.pend ? `waits: ${c.pend.kind} ${c.pend.line || ''}` : c.ops.length ? `next: ${c.ops.map(o => o.kind + (o.line ? ' ' + o.line : '')).slice(0, 3).join(', ')}` : (c.last || 'idle');
+      s += txt(x + 12, y + 68, busy, { fs: 11, m: 1, f: 'var(--muted)' });
+      s += txt(x + 12, y + 88, 'line', { fs: 10, f: 'var(--muted)' }) + txt(x + 52, y + 88, 'state', { fs: 10, f: 'var(--muted)' }) + txt(x + g.cw - 12, y + 88, 'value', { fs: 10, f: 'var(--muted)', a: 'end' });
+      LINES.forEach((l, i) => {
+        const L = c.lines[l], yy = y + 108 + i * 22;
+        s += txt(x + 12, yy, l, { m: 1, w: 600 });
+        s += chip(x + 46, yy, 64, L.s, stFill(L.s), { w: 600 });
+        s += txt(x + g.cw - 12, yy, c.pwr === 'OFF' ? 'poison' : L.s === 'I' ? '—' : L.v, { a: 'end', m: 1, f: c.pwr === 'OFF' ? 'var(--warn)' : 'var(--ink)' });
+      });
+      s += txt(x + 12, y + g.cardH - 10, `hit ${c.stat.hit} · miss ${c.stat.miss} · snoops ${c.stat.snp}`, { fs: 10, f: 'var(--muted)' });
+    } else {
+      const gp = st.gpu;
+      s += txt(x + 12, y + 22, 'GPU · dma0 port', { w: 600, fs: 13 });
+      s += `<rect x="${x + 12}" y="${y + 30}" width="${g.cw - 24}" height="20" rx="10" fill="var(--stT)"/>` + txt(x + g.cw / 2, y + 44, 'I/O-coherent, not in the directory', { a: 'middle', fs: 10.5, w: 600 });
+      const busy = gp.pend ? `waits: ${gp.pend.kind} ${gp.pend.line}` : gp.ops.length ? `next: ${gp.ops.map(o => o.kind + ' ' + o.line).slice(0, 3).join(', ')}` : 'idle';
+      s += txt(x + 12, y + 68, busy, { fs: 11, m: 1, f: 'var(--muted)' });
+      s += txt(x + 12, y + 92, 'ReadOnce · WriteOnce · Atomic', { fs: 11 });
+      s += txt(x + 12, y + 110, 'its L1s are write-through', { fs: 11, f: 'var(--muted)' });
+      gp.last.forEach((r, i) => { s += txt(x + 12, y + 136 + i * 20, r, { fs: 11, m: 1 }); });
+    }
+  }
+  // interconnect band
+  s += `<rect x="14" y="246" width="972" height="56" rx="8" fill="var(--soft)" stroke="var(--line)"/>`;
+  s += txt(26, 266, 'interconnect: four channels, each with its own queue', { fs: 12, w: 600, f: 'var(--muted)' });
+  ['REQ', 'SNP', 'RSP', 'GNT'].forEach((ch, i) => { s += `<line x1="26" y1="${280 + i * 5}" x2="974" y2="${280 + i * 5}" stroke="${chCol(ch)}" stroke-width="1.6" opacity="0.7"/>`; });
+  // home
+  const h = st.home;
+  s += `<rect x="${g.homeX}" y="${g.homeY}" width="${g.homeW}" height="${g.homeH}" rx="9" fill="var(--panel)" stroke="var(--accent)" stroke-width="1.8"/>`;
+  s += txt(g.homeX + 14, g.homeY + 22, 'home · L2 bank 0 with the directory', { w: 600, fs: 13 });
+  const hx = g.homeX + 14, cols = [0, 34, 150, 205, 305, 385, 455];
+  ['line', 'address', 'dir', 'sharers', 'owner', 'L2', 'transaction'].forEach((hd, i) => { s += txt(hx + cols[i], g.homeY + 46, hd, { fs: 10, f: 'var(--muted)' }); });
+  LINES.forEach((l, i) => {
+    const d = h.dir[l], yy = g.homeY + 68 + i * 24, t = h.tt[l];
+    s += txt(hx, yy, l, { m: 1, w: 600 }) + txt(hx + cols[1], yy, ADDR[l], { m: 1, fs: 11, f: 'var(--muted)' });
+    s += chip(hx + cols[2], yy, 36, d.s, stFill(d.s), { w: 600 });
+    s += txt(hx + cols[3], yy, d.sh.length ? d.sh.map(a => 'L1D' + a).join(',') : '—', { m: 1, fs: 11 });
+    s += txt(hx + cols[4], yy, d.own >= 0 ? 'L1D' + d.own : '—', { m: 1, fs: 11 });
+    s += txt(hx + cols[5], yy, d.l2 ? d.v : 'miss', { m: 1, fs: 11, f: d.l2 ? 'var(--ink)' : 'var(--muted)' });
+    if (t) s += txt(hx + cols[6], yy, `${t.kind}${t.op ? '.' + t.op : ''} ${name(st, t.r)}${t.phase === 'dram' ? ' · DRAM' : t.need.length ? ' · wait ' + t.need.map(a => name(st, a)).join(',') : ''}`, { m: 1, fs: 10.5, f: 'var(--accent)' });
+  });
+  const qs = h.q.map(m => `${m.kind}${m.op ? '.' + m.op : ''} ${m.line || ''}←${name(st, m.src)}`);
+  s += txt(hx, g.homeY + 186, 'request queue', { fs: 10, f: 'var(--muted)' });
+  s += txt(hx + 92, g.homeY + 186, qs.length ? qs.slice(0, 4).join('  ·  ') + (qs.length > 4 ? ` … +${qs.length - 4}` : '') : 'empty', { fs: 11, m: 1 });
+  const rv = Object.entries(h.resv).map(([a, l]) => `L1D${a}→${l}`);
+  s += txt(hx, g.homeY + 210, 'reservations', { fs: 10, f: 'var(--muted)' }) + txt(hx + 92, g.homeY + 210, rv.length ? rv.join('  ') : 'none', { fs: 11, m: 1 });
+  s += txt(hx, g.homeY + 234, 'offline agents', { fs: 10, f: 'var(--muted)' }) + txt(hx + 92, g.homeY + 234, h.offline.length ? h.offline.map(a => 'L1D' + a).join(', ') : 'none', { fs: 11, m: 1 });
+  s += txt(hx + 300, g.homeY + 234, `busy ${h.st.busy} · blocked ${h.st.blocked} cycles`, { fs: 10.5, f: 'var(--muted)' });
+  // DRAM and power controller
+  s += `<rect x="${g.dramX}" y="${g.dramY}" width="${g.dramW}" height="96" rx="9" fill="var(--panel)" stroke="var(--line)" stroke-width="1.5"/>`;
+  s += txt(g.dramX + 12, g.dramY + 22, 'DRAM', { w: 600, fs: 13 });
+  LINES.forEach((l, i) => { s += txt(g.dramX + 12 + (i % 2) * 110, g.dramY + 50 + Math.floor(i / 2) * 24, `${l} = ${st.dram[l]}`, { m: 1, fs: 12 }); });
+  s += `<rect x="${g.dramX}" y="${g.dramY + 108}" width="${g.dramW}" height="154" rx="9" fill="var(--panel)" stroke="var(--line)" stroke-width="1.5"/>`;
+  s += txt(g.dramX + 12, g.dramY + 130, 'power controller', { w: 600, fs: 13 });
+  st.l1.forEach((c, k) => {
+    const yy = g.dramY + 154 + k * 22;
+    s += txt(g.dramX + 12, yy, `cpu${k}`, { m: 1, fs: 11 });
+    s += `<rect x="${g.dramX + 60}" y="${yy - 13}" width="104" height="18" rx="9" fill="${pFill(c.pwr)}"/>` + txt(g.dramX + 112, yy, pName(c.pwr), { a: 'middle', fs: 10.5, w: 600 });
+  });
+  // messages in flight
+  for (const m of st.net) {
+    const t = (st.cyc - 1 + frac - m.t0) / (m.t1 - m.t0);
+    const p = Math.max(0, Math.min(1, t));
+    const [x0, y0] = anchor(st, g, m.src, m.dst, m.ch), [x1, y1] = anchor(st, g, m.dst, m.src, m.ch);
+    s += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${chCol(m.ch)}" stroke-width="1.4" stroke-dasharray="3 3" opacity="0.65"/>`;
+    const x = x0 + (x1 - x0) * p, y = y0 + (y1 - y0) * p, lb = label(m), w = lb.length * 6.8 + 12;
+    s += `<rect x="${x - w / 2}" y="${y - 10}" width="${w}" height="20" rx="10" fill="${chCol(m.ch)}"/>`;
+    s += `<text x="${x}" y="${y + 4}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--panel)" font-family="JetBrains Mono, DejaVu Sans Mono, monospace">${esc(lb)}</text>`;
+  }
+  $('blocks').innerHTML = s;
+}
+
+function renderSeq(st) {
+  const cols = [...Array(st.nh).keys()].map(k => 'L1D' + k).concat(['GPU', 'home', 'DRAM']);
+  const ids = [...Array(st.nh).keys()].concat([st.nh, 'H', 'M']);
+  const X = i => 70 + i * ((VB - 120) / (cols.length - 1));
+  const colOf = a => X(ids.indexOf(a));
+  const rh = 15, top = 34;
+  const maxT = Math.max(st.cyc, ...st.msgs.map(m => m.t1)) + 3;
+  const H = top + maxT * rh + 10;
+  const Y = c => top + c * rh;
+  let s = `<rect x="0" y="0" width="${VB}" height="${H}" fill="var(--panel)"/>`;
+  for (let c = 0; c <= maxT; c += 5) s += `<line x1="40" y1="${Y(c)}" x2="${VB - 10}" y2="${Y(c)}" stroke="var(--line)" stroke-width="0.6"/>` + txt(34, Y(c) + 4, c, { a: 'end', fs: 10, m: 1, f: 'var(--muted)' });
+  cols.forEach((n, i) => { s += `<line x1="${X(i)}" y1="${top - 6}" x2="${X(i)}" y2="${H}" stroke="var(--line)" stroke-width="1.5"/>` + txt(X(i), 18, n, { a: 'middle', fs: 12, w: 600 }); });
+  for (const e of st.pev) s += `<rect x="${colOf(e.who) - 46}" y="${Y(e.c) - 9}" width="92" height="16" rx="8" fill="${pFill(e.t === 'RUN' ? 'RUN' : e.t === 'CLOCK_GATED' ? 'CG' : e.t === 'RET' ? 'RET' : e.t === 'OFF' ? 'OFF' : e.t === 'flush' ? 'FLUSH' : 'WAKE')}" stroke="var(--line)"/>` + txt(colOf(e.who), Y(e.c) + 3, e.t === 'RET' ? 'RETENTION' : e.t, { a: 'middle', fs: 10, w: 600 });
+  for (const m of st.msgs) {
+    if (m.t0 >= st.cyc) continue;
+    const x0 = colOf(m.src), x1 = colOf(m.dst), y0 = Y(m.t0), end = Math.min(m.t1, st.cyc), y1 = Y(end);
+    const xe = x0 + (x1 - x0) * ((end - m.t0) / (m.t1 - m.t0));
+    const col = chCol(m.ch);
+    s += `<line x1="${x0}" y1="${y0}" x2="${xe}" y2="${y1}" stroke="${col}" stroke-width="1.8"/>`;
+    if (end === m.t1) { const dir = Math.sign(x1 - x0) || 1; s += `<path d="M${xe},${y1} l${-8 * dir},-3 l0,6 z" fill="${col}"/>`; }
+    const lx = (x0 + xe) / 2, ly = (y0 + y1) / 2 - 3, lb = label(m), lw = lb.length * 6.1 + 6;
+    s += `<rect x="${lx - lw / 2}" y="${ly - 10}" width="${lw}" height="13" rx="3" fill="var(--panel)" opacity="0.92"/>`;
+    s += `<text x="${lx}" y="${ly}" text-anchor="middle" font-size="10" font-weight="600" fill="${col}" font-family="JetBrains Mono, DejaVu Sans Mono, monospace">${esc(lb)}</text>`;
+  }
+  s += `<line x1="40" y1="${Y(st.cyc)}" x2="${VB - 10}" y2="${Y(st.cyc)}" stroke="var(--accent)" stroke-width="2"/>`;
+  const svg = $('seq');
+  svg.setAttribute('viewBox', `0 0 ${VB} ${H}`);
+  svg.innerHTML = s;
+  svg.onclick = ev => {
+    const r = svg.getBoundingClientRect(), y = (ev.clientY - r.top) * (H / r.height);
+    const c = Math.max(0, Math.min(hist.length - 1, Math.round((y - top) / rh)));
+    setPlay(false); T = c; render();
+  };
+  const box = $('seqbox'), scale = svg.getBoundingClientRect().height / H, yy = Y(st.cyc) * scale;
+  if (yy < box.scrollTop + 20 || yy > box.scrollTop + box.clientHeight - 40) box.scrollTop = Math.max(0, yy - box.clientHeight / 2);
+}
+
+function renderSide(st) {
+  const ok = st.ok;
+  const row = (n, good, t) => `<div class="chk"><span>${n}</span><span class="badge ${good ? 'ok' : 'bad'}">${good ? 'holds' : t}</span></div>`;
+  $('checks').innerHTML = row('One writer or many readers per line (SWMR)', ok.swmr, 'violated') +
+    row('Directory agrees with the L1s', ok.dir, 'disagrees') +
+    row('Every load sees the newest store', ok.val, 'stale value') +
+    `<div class="chk"><span>Errors</span><span class="badge ${st.errs.length ? 'bad' : 'ok'}">${st.errs.length}</span></div>`;
+  const h = st.home.st;
+  let t = '<tr><th>agent</th><th>hits</th><th>misses</th><th>upgr.</th><th>snoops</th></tr>';
+  st.l1.forEach((c, k) => { t += `<tr><td>L1D${k}</td><td>${c.stat.hit}</td><td>${c.stat.miss}</td><td>${c.stat.upg}</td><td>${c.stat.snp}</td></tr>`; });
+  t += `<tr><th>home</th><th>txns</th><th>recalls</th><th>invs</th><th>DRAM rd</th></tr><tr><td>bank 0</td><td>${h.txns}</td><td>${h.recalls}</td><td>${h.invs}</td><td>${h.dramR}</td></tr>`;
+  t += `<tr><td>busy / blocked</td><td colspan="4">${h.busy} / ${h.blocked} cycles</td></tr>`;
+  $('ctr').innerHTML = t;
+  const lg = $('log');
+  lg.innerHTML = st.log.slice(-250).map(e => `<div class="${e.k}"><span class="c">${String(e.c).padStart(3, ' ')}</span>  ${esc(e.t)}</div>`).join('') || '<div class="c">Load a scenario or press a button below; every event appears here with its cycle.</div>';
+  lg.scrollTop = lg.scrollHeight;
+}
+
+function render(frac = 0) {
+  const st = cur();
+  renderBlocks(st, frac);
+  if (!frac) { renderSeq(st); renderSide(st); }
+  $('slider').max = hist.length - 1; $('slider').value = T;
+  $('cyc').textContent = 'cycle ' + st.cyc;
+  $('back').disabled = T === 0;
+  const sc = SCENARIOS.find(s => s.id === curScen);
+  $('scdesc').innerHTML = sc ? `<b>${esc(sc.t)}</b><p>${esc(sc.d)}</p>` : `<b>Free play</b><p>Choose a scenario above and press “Load and run”, or drive the harts and the GPU with the buttons below. Step with ◀ ▶ or the arrow keys; drag the slider to go back in time. An action taken in the past discards what came after it.</p>`;
+}
+
+function buildDrive() {
+  const nh = +$('nh').value;
+  let s = '';
+  for (let k = 0; k < nh; k++) {
+    s += `<div class="drv"><div class="t">hart${k}</div>
+      <div class="row"><span class="k">memory</span>${['ld', 'st', 'amo', 'lr', 'sc', 'evict'].map(o => `<button data-w="${k}" data-k="${o}">${o}</button>`).join('')}</div>
+      <div class="row"><span class="k">power</span><button data-w="${k}" data-k="wfi">WFI</button><button data-w="${k}" data-k="suspend">hart_suspend</button><button data-w="${k}" data-k="stop">hart_stop</button><button data-w="${k}" data-k="irq">interrupt</button><button data-w="${k}" data-k="irqp" title="Raise or lower a pending interrupt: power requests are then denied">irq pending</button></div></div>`;
+  }
+  s += `<div class="drv"><div class="t">GPU (dma0)</div><div class="row"><span class="k">memory</span><button data-w="gpu" data-k="ro">ReadOnce</button><button data-w="gpu" data-k="wo">WriteOnce</button><button data-w="gpu" data-k="amo">Atomic add</button></div></div>`;
+  $('drive').innerHTML = s;
+  $('drive').querySelectorAll('button').forEach(b => b.onclick = () => act(b.dataset.w === 'gpu' ? 'gpu' : +b.dataset.w, b.dataset.k));
+}
+
+$('scen').innerHTML = SCENARIOS.map(s => `<option value="${s.id}">${esc(s.t)}</option>`).join('');
+$('load').onclick = () => {
+  const sc = SCENARIOS.find(s => s.id === $('scen').value);
+  curScen = sc.id; resetSim(true);
+  const st = cur(); loadScenario(st, sc); hist[0] = JSON.stringify(st);
+  setPlay(true);
+};
+$('nh').onchange = () => { setPlay(false); buildDrive(); resetSim(); };
+$('reset').onclick = () => { setPlay(false); resetSim(); };
+$('play').onclick = () => setPlay(!playing);
+$('fwd').onclick = () => { setPlay(false); advance(); render(); };
+$('back').onclick = () => { setPlay(false); if (T > 0) T--; render(); };
+$('slider').oninput = e => { setPlay(false); T = +e.target.value; render(); };
+document.addEventListener('keydown', e => {
+  if (e.target.closest('select, input, button')) return;
+  if (e.key === ' ') { e.preventDefault(); setPlay(!playing); }
+  if (e.key === 'ArrowRight') { setPlay(false); advance(); render(); }
+  if (e.key === 'ArrowLeft') { setPlay(false); if (T > 0) T--; render(); }
+});
+try { const m = window.matchMedia('(prefers-color-scheme: dark)'); m.addEventListener('change', () => render()); } catch (e) {}
+
+buildDrive();
+resetSim();
+// open with a worked example already run, so the first view shows the protocol
+(() => {
+  const sc = SCENARIOS.find(s => s.id === 'recall');
+  $('scen').value = sc.id; curScen = sc.id;
+  const st = cur(); loadScenario(st, sc); hist[0] = JSON.stringify(st);
+  while (advance()) { /* run to the end */ }
+  T = Math.min(hist.length - 1, 22);
+  render();
+})();
+</script>

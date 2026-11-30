@@ -1,3 +1,5 @@
+Update: the GPU is an I/O-coherent agent, the L1I is not tracked by the directory and the full configuration is now a target architecture ([ADR 022](022-cache-hierarchy-and-coherence.md)); power states beyond clock gating ([ADR 023](023-power-management.md)).
+
 # ADR 019: A heterogeneous SoC: Naos/Spica, Sol and Hyades on one coherent L2
 
 ## Context

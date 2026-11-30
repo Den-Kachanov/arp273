@@ -1,0 +1,281 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 1080" width="1280" height="1080" font-family="DejaVu Sans, sans-serif" font-size="11">
+<rect width="1280" height="1080" fill="#ffffff"/>
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#444"/></marker>
+<marker id="w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#888"/></marker>
+<pattern id="iso" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#eef0f2"/><line x1="0" y1="0" x2="0" y2="6" stroke="#b9c0c7" stroke-width="2"/></pattern>
+</defs>
+
+<text x="640" y="22" text-anchor="middle" font-size="16" font-weight="bold" fill="#222">arp273 memory system and power domains (ADR 022, ADR 023)</text>
+<text x="640" y="40" text-anchor="middle" font-size="11" fill="#555">shown: 4 Sol + Hyades, NBANKS = 2; Naos/Spica attach as more agents on the same port; boxes are not to scale</text>
+
+<!-- power bus from the PMU to every domain -->
+<path d="M210,104 H220 V72 H1117" fill="none" stroke="#c9801f" stroke-width="2" stroke-dasharray="5 3"/>
+<line x1="315" y1="72" x2="315" y2="90" stroke="#c9801f" stroke-width="2"/>
+<line x1="500" y1="72" x2="500" y2="90" stroke="#c9801f" stroke-width="2"/>
+<line x1="685" y1="72" x2="685" y2="90" stroke="#c9801f" stroke-width="2"/>
+<line x1="870" y1="72" x2="870" y2="90" stroke="#c9801f" stroke-width="2"/>
+<line x1="1117" y1="72" x2="1117" y2="90" stroke="#c9801f" stroke-width="2"/>
+<text x="660" y="66" text-anchor="middle" font-size="10" fill="#8a5a14">one set per domain: pwr_req [state] → · ← pwr_accept / pwr_deny · ← active · clk_en (core, L1) · iso_en · rst_n</text>
+
+<!-- PMU column -->
+<rect x="20" y="90" width="190" height="530" rx="8" fill="#fbf4e8" stroke="#777" stroke-width="1.5"/>
+<text x="115" y="110" text-anchor="middle" font-weight="bold" font-size="13" fill="#5a3a0a">Power controller</text>
+<text x="115" y="126" text-anchor="middle" font-size="10" fill="#555">pmu.sv · always on · 0x0300_0000</text>
+<g font-size="10" fill="#333">
+<text x="30" y="152" font-weight="bold">per domain d (0x40·d)</text>
+<text x="30" y="168">target · status</text>
+<text x="30" y="182">wake_mask · resume_addr</text>
+<text x="30" y="196">cycles in each state</text>
+<text x="30" y="210">transitions, cycles per transition</text>
+<text x="30" y="236" font-weight="bold">handshake (like a Q-channel)</text>
+<text x="30" y="252">→ pwr_req with the state</text>
+<text x="30" y="266">← pwr_accept when quiescent</text>
+<text x="30" y="280">← pwr_deny if an irq is pending</text>
+<text x="30" y="294">← active (work or irq)</text>
+<text x="30" y="320" font-weight="bold">it drives</text>
+<text x="30" y="336">clock gates: core, L1</text>
+<text x="30" y="350">isolation enable</text>
+<text x="30" y="364">domain reset (OFF)</text>
+<text x="30" y="390" font-weight="bold">wake inputs</text>
+<text x="30" y="406">MSIP, MTIP, MEIP raw lines</text>
+<text x="30" y="420">from the CLINT and the PLIC</text>
+<text x="30" y="434">(an OFF core has no mip)</text>
+<text x="30" y="460" font-weight="bold">software (M-mode)</text>
+<text x="30" y="476">sw/lib/hsm.c, SBI HSM semantics:</text>
+<text x="30" y="490">hart_start, hart_stop,</text>
+<text x="30" y="504">hart_suspend, hart_get_status</text>
+<text x="30" y="530" font-weight="bold">automatic, no software</text>
+<text x="30" y="546">WFI → CLOCK_GATED</text>
+<text x="30" y="560">idle L2 bank → clock gated</text>
+<text x="30" y="586" font-weight="bold">no DVFS, no separate MCU</text>
+<text x="30" y="602">(M-mode plays the SCP's part)</text>
+</g>
+
+<!-- CPU domains -->
+<g>
+<rect x="230" y="90" width="170" height="200" rx="8" fill="#fdfaf4" stroke="#c9801f" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="315" y="108" text-anchor="middle" font-weight="bold" fill="#12305e">cpu0 · Sol</text>
+<rect x="240" y="118" width="150" height="50" rx="4" fill="#d6e4f5" stroke="#777"/>
+<text x="315" y="138" text-anchor="middle" font-weight="bold">Sol core</text>
+<text x="315" y="156" text-anchor="middle" font-size="9" fill="#555">clock gated in WFI</text>
+<rect x="240" y="180" width="70" height="46" fill="#e3eefa" stroke="#777"/>
+<text x="275" y="198" text-anchor="middle" font-weight="bold">L1I</text>
+<text x="275" y="214" text-anchor="middle" font-size="9" fill="#555">not tracked</text>
+<rect x="320" y="180" width="70" height="46" fill="#e3eefa" stroke="#777"/>
+<text x="355" y="198" text-anchor="middle" font-weight="bold">L1D</text>
+<text x="355" y="214" text-anchor="middle" font-size="9" fill="#555">MSI · WB</text>
+<line x1="275" y1="168" x2="275" y2="180" stroke="#444"/>
+<line x1="355" y1="168" x2="355" y2="180" stroke="#444"/>
+<rect x="240" y="252" width="150" height="20" fill="url(#iso)" stroke="#999"/>
+<text x="313" y="266" text-anchor="middle" font-size="9" fill="#333">isolation</text>
+</g>
+<g>
+<rect x="415" y="90" width="170" height="200" rx="8" fill="#fdfaf4" stroke="#c9801f" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="500" y="108" text-anchor="middle" font-weight="bold" fill="#12305e">cpu1 · Sol</text>
+<rect x="425" y="118" width="150" height="50" rx="4" fill="#d6e4f5" stroke="#777"/>
+<text x="500" y="138" text-anchor="middle" font-weight="bold">Sol core</text>
+<text x="500" y="156" text-anchor="middle" font-size="9" fill="#555">clock gated in WFI</text>
+<rect x="425" y="180" width="70" height="46" fill="#e3eefa" stroke="#777"/>
+<text x="460" y="198" text-anchor="middle" font-weight="bold">L1I</text>
+<text x="460" y="214" text-anchor="middle" font-size="9" fill="#555">16 KiB · 4 w</text>
+<rect x="505" y="180" width="70" height="46" fill="#e3eefa" stroke="#777"/>
+<text x="540" y="198" text-anchor="middle" font-weight="bold">L1D</text>
+<text x="540" y="214" text-anchor="middle" font-size="9" fill="#555">16 KiB · 4 w</text>
+<line x1="460" y1="168" x2="460" y2="180" stroke="#444"/>
+<line x1="540" y1="168" x2="540" y2="180" stroke="#444"/>
+<rect x="425" y="252" width="150" height="20" fill="url(#iso)" stroke="#999"/>
+<text x="498" y="266" text-anchor="middle" font-size="9" fill="#333">isolation</text>
+</g>
+<g>
+<rect x="600" y="90" width="170" height="200" rx="8" fill="#fdfaf4" stroke="#c9801f" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="685" y="108" text-anchor="middle" font-weight="bold" fill="#12305e">cpu2 · Sol</text>
+<rect x="610" y="118" width="150" height="50" rx="4" fill="#d6e4f5" stroke="#777"/>
+<text x="685" y="138" text-anchor="middle" font-weight="bold">Sol core</text>
+<text x="685" y="156" text-anchor="middle" font-size="9" fill="#555">one miss in flight</text>
+<rect x="610" y="180" width="70" height="46" fill="#e3eefa" stroke="#777"/>
+<text x="645" y="198" text-anchor="middle" font-weight="bold">L1I</text>
+<rect x="690" y="180" width="70" height="46" fill="#e3eefa" stroke="#777"/>
+<text x="725" y="198" text-anchor="middle" font-weight="bold">L1D</text>
+<text x="725" y="214" text-anchor="middle" font-size="9" fill="#555">flush engine</text>
+<line x1="645" y1="168" x2="645" y2="180" stroke="#444"/>
+<line x1="725" y1="168" x2="725" y2="180" stroke="#444"/>
+<rect x="610" y="252" width="150" height="20" fill="url(#iso)" stroke="#999"/>
+<text x="683" y="266" text-anchor="middle" font-size="9" fill="#333">isolation</text>
+</g>
+<g>
+<rect x="785" y="90" width="170" height="200" rx="8" fill="#fdfaf4" stroke="#c9801f" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="870" y="108" text-anchor="middle" font-weight="bold" fill="#12305e">cpu3 · Sol</text>
+<rect x="795" y="118" width="150" height="50" rx="4" fill="#d6e4f5" stroke="#777"/>
+<text x="870" y="138" text-anchor="middle" font-weight="bold">Sol core</text>
+<text x="870" y="156" text-anchor="middle" font-size="9" fill="#555">FENCE.I → invalidate L1I</text>
+<rect x="795" y="180" width="70" height="46" fill="#e3eefa" stroke="#777"/>
+<text x="830" y="198" text-anchor="middle" font-weight="bold">L1I</text>
+<rect x="875" y="180" width="70" height="46" fill="#e3eefa" stroke="#777"/>
+<text x="910" y="198" text-anchor="middle" font-weight="bold">L1D</text>
+<line x1="830" y1="168" x2="830" y2="180" stroke="#444"/>
+<line x1="910" y1="168" x2="910" y2="180" stroke="#444"/>
+<rect x="795" y="252" width="150" height="20" fill="url(#iso)" stroke="#999"/>
+<text x="868" y="266" text-anchor="middle" font-size="9" fill="#333">isolation</text>
+</g>
+
+<!-- GPU -->
+<rect x="975" y="90" width="285" height="200" rx="8" fill="#f6f2fb" stroke="#777" stroke-width="1.2"/>
+<text x="1117" y="108" text-anchor="middle" font-weight="bold" fill="#3c1f66">Hyades GPU (stage 3)</text>
+<rect x="985" y="118" width="125" height="50" rx="4" fill="#ece3f7" stroke="#c9801f" stroke-dasharray="5 3" stroke-width="1.5"/>
+<text x="1047" y="138" text-anchor="middle" font-weight="bold">gpu_common</text>
+<text x="1047" y="156" text-anchor="middle" font-size="9" fill="#555">command proc, dispatch</text>
+<rect x="1120" y="118" width="130" height="50" rx="4" fill="#ece3f7" stroke="#c9801f" stroke-dasharray="5 3" stroke-width="1.5"/>
+<text x="1185" y="138" text-anchor="middle" font-weight="bold">gpu&lt;k&gt; · Proxima</text>
+<text x="1185" y="156" text-anchor="middle" font-size="9" fill="#555">L1 write-through</text>
+<rect x="985" y="180" width="265" height="46" fill="#ece3f7" stroke="#777"/>
+<text x="1117" y="198" text-anchor="middle" font-weight="bold">dma&lt;n&gt; port · I/O-coherent</text>
+<text x="1117" y="214" text-anchor="middle" font-size="9" fill="#555">ReadOnce · WriteOnce · Atomic (REQ and GNT only)</text>
+<rect x="985" y="252" width="265" height="20" fill="url(#iso)" stroke="#999"/>
+<text x="1105" y="266" text-anchor="end" font-size="9" fill="#333">isolation</text>
+
+<!-- agent ports down to the interconnect -->
+<g stroke-width="1.6">
+<line x1="273" y1="226" x2="273" y2="320" stroke="#2f63c9"/><line x1="277" y1="226" x2="277" y2="320" stroke="#7d4fc0"/>
+<line x1="349" y1="226" x2="349" y2="320" stroke="#2f63c9"/><line x1="353" y1="226" x2="353" y2="320" stroke="#c8721e"/><line x1="357" y1="226" x2="357" y2="320" stroke="#23896a"/><line x1="361" y1="226" x2="361" y2="320" stroke="#7d4fc0"/>
+<line x1="458" y1="226" x2="458" y2="320" stroke="#2f63c9"/><line x1="462" y1="226" x2="462" y2="320" stroke="#7d4fc0"/>
+<line x1="534" y1="226" x2="534" y2="320" stroke="#2f63c9"/><line x1="538" y1="226" x2="538" y2="320" stroke="#c8721e"/><line x1="542" y1="226" x2="542" y2="320" stroke="#23896a"/><line x1="546" y1="226" x2="546" y2="320" stroke="#7d4fc0"/>
+<line x1="643" y1="226" x2="643" y2="320" stroke="#2f63c9"/><line x1="647" y1="226" x2="647" y2="320" stroke="#7d4fc0"/>
+<line x1="719" y1="226" x2="719" y2="320" stroke="#2f63c9"/><line x1="723" y1="226" x2="723" y2="320" stroke="#c8721e"/><line x1="727" y1="226" x2="727" y2="320" stroke="#23896a"/><line x1="731" y1="226" x2="731" y2="320" stroke="#7d4fc0"/>
+<line x1="828" y1="226" x2="828" y2="320" stroke="#2f63c9"/><line x1="832" y1="226" x2="832" y2="320" stroke="#7d4fc0"/>
+<line x1="904" y1="226" x2="904" y2="320" stroke="#2f63c9"/><line x1="908" y1="226" x2="908" y2="320" stroke="#c8721e"/><line x1="912" y1="226" x2="912" y2="320" stroke="#23896a"/><line x1="916" y1="226" x2="916" y2="320" stroke="#7d4fc0"/>
+<line x1="1115" y1="226" x2="1115" y2="320" stroke="#2f63c9"/><line x1="1119" y1="226" x2="1119" y2="320" stroke="#7d4fc0"/>
+</g>
+
+<!-- interconnect -->
+<rect x="230" y="320" width="1030" height="60" rx="6" fill="#f1f3f6" stroke="#777" stroke-width="1.2"/>
+<text x="745" y="338" text-anchor="middle" font-weight="bold">interconnect (xbar.sv, always on): routes by agent id and bank · crossbar now, a ring or mesh later</text>
+<g stroke-width="1.6">
+<line x1="240" y1="350" x2="1250" y2="350" stroke="#2f63c9"/>
+<line x1="240" y1="357" x2="1250" y2="357" stroke="#c8721e"/>
+<line x1="240" y1="364" x2="1250" y2="364" stroke="#23896a"/>
+<line x1="240" y1="371" x2="1250" y2="371" stroke="#7d4fc0"/>
+</g>
+
+<!-- interconnect to banks and to the uncached path -->
+<g stroke-width="1.6">
+<line x1="409" y1="380" x2="409" y2="420" stroke="#2f63c9"/><line x1="413" y1="380" x2="413" y2="420" stroke="#c8721e"/><line x1="417" y1="380" x2="417" y2="420" stroke="#23896a"/><line x1="421" y1="380" x2="421" y2="420" stroke="#7d4fc0"/>
+<line x1="799" y1="380" x2="799" y2="420" stroke="#2f63c9"/><line x1="803" y1="380" x2="803" y2="420" stroke="#c8721e"/><line x1="807" y1="380" x2="807" y2="420" stroke="#23896a"/><line x1="811" y1="380" x2="811" y2="420" stroke="#7d4fc0"/>
+</g>
+<line x1="1135" y1="380" x2="1135" y2="418" stroke="#444" stroke-width="1.4" marker-end="url(#a)"/>
+
+<!-- L2 banks -->
+<rect x="230" y="420" width="370" height="200" rx="8" fill="#e8f4f1" stroke="#c9801f" stroke-width="1.5" stroke-dasharray="6 3"/>
+<g font-size="10.5" fill="#222">
+<text x="242" y="440" font-weight="bold" font-size="12" fill="#0f4f4a">L2 bank 0 · home node of its lines</text>
+<text x="242" y="460">tags + data SRAM · 64 B lines · 8 ways · PLRU</text>
+<text x="242" y="478">directory: I / S / M · sharers[NAGENTS] · owner</text>
+<text x="242" y="496">transaction table: L2_TT = 4 lines in flight</text>
+<text x="242" y="514">request queue: one transaction per line</text>
+<text x="242" y="532">Atomic ALU · LR/SC reservation per agent</text>
+<text x="242" y="550">victim only among the requester's ways</text>
+<text x="242" y="568">ReadOnce · WriteOnce · Cmo · Offline / Online</text>
+<text x="242" y="606" font-size="10" fill="#8a5a14">domain l2_0: clock gated after 16 idle cycles</text>
+</g>
+<rect x="620" y="420" width="370" height="200" rx="8" fill="#f2f8f6" stroke="#c9801f" stroke-width="1.5" stroke-dasharray="6 3"/>
+<g font-size="10.5" fill="#222">
+<text x="632" y="440" font-weight="bold" font-size="12" fill="#0f4f4a">L2 bank 1 … NBANKS − 1</text>
+<text x="632" y="460">same RTL; bank chosen by line-address bits</text>
+<text x="632" y="478">256 KiB in total over all banks</text>
+<text x="632" y="496">(FPGA size after the board is chosen)</text>
+<text x="632" y="514">inclusive of every L1D</text>
+<text x="632" y="532">never picks a victim with a transaction in flight</text>
+<text x="632" y="550">counters: hits, misses, upgrades, recalls,</text>
+<text x="632" y="568">busy and blocked cycles, DRAM bytes</text>
+<text x="632" y="606" font-size="10" fill="#8a5a14">NBANKS = 1 in step 4.1, 2–4 from step 4.3</text>
+</g>
+
+<!-- uncached decode and L2 control -->
+<rect x="1010" y="420" width="250" height="50" rx="6" fill="#f1f3f6" stroke="#777"/>
+<text x="1135" y="440" text-anchor="middle" font-weight="bold">io_decode · uncached path</text>
+<text x="1135" y="456" text-anchor="middle" font-size="9" fill="#555">addresses below 0x8000_0000, in order</text>
+<rect x="1010" y="490" width="220" height="130" rx="6" fill="#f1f3f6" stroke="#777"/>
+<g font-size="10.5" fill="#222">
+<text x="1020" y="510" font-weight="bold">L2 control · 0x0300_1000</text>
+<text x="1020" y="530">0x000 + 8·a: way mask of agent a</text>
+<text x="1020" y="548">0x400: counters per bank</text>
+<text x="1020" y="566">0x800: NBANKS, WAYS, NAGENTS</text>
+<text x="1020" y="590" font-size="9.5" fill="#555">a CPU's mask can never be 0;</text>
+<text x="1020" y="604" font-size="9.5" fill="#555">I/O mask 0 = no allocate</text>
+</g>
+<line x1="1010" y1="560" x2="992" y2="560" stroke="#444" stroke-width="1.4" marker-end="url(#a)"/>
+<line x1="1248" y1="470" x2="1248" y2="718" stroke="#444" stroke-width="1.4" marker-end="url(#a)"/>
+
+<!-- line path to DRAM -->
+<line x1="415" y1="620" x2="415" y2="648" stroke="#444" stroke-width="1.4" marker-end="url(#a)"/>
+<line x1="805" y1="620" x2="805" y2="648" stroke="#444" stroke-width="1.4" marker-end="url(#a)"/>
+<rect x="230" y="650" width="760" height="40" rx="6" fill="#f1f3f6" stroke="#777"/>
+<text x="610" y="666" text-anchor="middle" font-weight="bold">line_arb.sv: banks → one line port (round robin, ids in a FIFO)</text>
+<text x="610" y="682" text-anchor="middle" font-size="9" fill="#555">until step 7 gives each bank its own AXI port</text>
+<line x1="415" y1="690" x2="415" y2="718" stroke="#444" stroke-width="1.4" marker-end="url(#a)"/>
+<rect x="230" y="720" width="370" height="50" rx="6" fill="#f1f3f6" stroke="#777"/>
+<text x="415" y="740" text-anchor="middle" font-weight="bold">axi4_line_bridge · AXI4</text>
+<text x="415" y="756" text-anchor="middle" font-size="9" fill="#555">64-bit data, INCR, LEN 7 = one 64 B line</text>
+<line x1="415" y1="770" x2="415" y2="798" stroke="#444" stroke-width="1.4" marker-end="url(#a)"/>
+<rect x="230" y="800" width="370" height="60" rx="6" fill="#fff6dc" stroke="#777"/>
+<text x="415" y="824" text-anchor="middle" font-weight="bold" font-size="12">DRAM · 0x8000_0000</text>
+<text x="415" y="842" text-anchor="middle" font-size="9.5" fill="#555">shared by CPUs and GPU; DDR (MIG) or SDRAM by board</text>
+
+<!-- AXI-Lite and peripherals -->
+<rect x="620" y="720" width="640" height="50" rx="6" fill="#f1f3f6" stroke="#777"/>
+<text x="940" y="740" text-anchor="middle" font-weight="bold">axil_xbar · AXI-Lite to the peripherals (always on)</text>
+<text x="940" y="756" text-anchor="middle" font-size="9" fill="#555">non-cacheable regions only; never enter a cache</text>
+<line x1="940" y1="770" x2="940" y2="798" stroke="#444" stroke-width="1.4" marker-end="url(#a)"/>
+<g font-size="10">
+<rect x="620" y="800" width="150" height="34" rx="4" fill="#fafafa" stroke="#999"/><text x="695" y="814" text-anchor="middle" font-weight="bold">Boot ROM</text><text x="695" y="828" text-anchor="middle" font-size="9" fill="#555">0x0000_0000</text>
+<rect x="783" y="800" width="150" height="34" rx="4" fill="#fafafa" stroke="#999"/><text x="858" y="814" text-anchor="middle" font-weight="bold">CLINT</text><text x="858" y="828" text-anchor="middle" font-size="9" fill="#555">0x0200_0000</text>
+<rect x="946" y="800" width="150" height="34" rx="4" fill="#fbf4e8" stroke="#999"/><text x="1021" y="814" text-anchor="middle" font-weight="bold">PMU</text><text x="1021" y="828" text-anchor="middle" font-size="9" fill="#555">0x0300_0000</text>
+<rect x="1109" y="800" width="150" height="34" rx="4" fill="#fafafa" stroke="#999"/><text x="1184" y="814" text-anchor="middle" font-weight="bold">L2 control</text><text x="1184" y="828" text-anchor="middle" font-size="9" fill="#555">0x0300_1000</text>
+<rect x="620" y="846" width="150" height="34" rx="4" fill="#fafafa" stroke="#999"/><text x="695" y="860" text-anchor="middle" font-weight="bold">PLIC</text><text x="695" y="874" text-anchor="middle" font-size="9" fill="#555">0x0C00_0000</text>
+<rect x="783" y="846" width="150" height="34" rx="4" fill="#fafafa" stroke="#999"/><text x="858" y="860" text-anchor="middle" font-weight="bold">UART (16550 subset)</text><text x="858" y="874" text-anchor="middle" font-size="9" fill="#555">0x1000_0000</text>
+<rect x="946" y="846" width="150" height="34" rx="4" fill="#fafafa" stroke="#999"/><text x="1021" y="860" text-anchor="middle" font-weight="bold">GPIO</text><text x="1021" y="874" text-anchor="middle" font-size="9" fill="#555">0x1000_1000</text>
+<rect x="1109" y="846" width="150" height="34" rx="4" fill="#f6f2fb" stroke="#999"/><text x="1184" y="860" text-anchor="middle" font-weight="bold">GPU registers</text><text x="1184" y="874" text-anchor="middle" font-size="9" fill="#555">0x2000_0000</text>
+</g>
+
+<!-- wake lines and the L2 domain control -->
+<path d="M695,880 V893 H120 V622" fill="none" stroke="#888" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#w)"/>
+<text x="410" y="889" text-anchor="middle" font-size="9.5" fill="#555">MSIP / MTIP / MEIP raw lines from CLINT and PLIC → wake</text>
+<line x1="210" y1="600" x2="228" y2="600" stroke="#c9801f" stroke-width="2" stroke-dasharray="5 3"/>
+
+<!-- legend -->
+<rect x="20" y="910" width="580" height="160" rx="6" fill="#fafafa" stroke="#ccc"/>
+<text x="32" y="930" font-weight="bold">Legend</text>
+<g font-size="10">
+<line x1="32" y1="948" x2="62" y2="948" stroke="#2f63c9" stroke-width="2.5"/><text x="70" y="952">REQ · agent → home</text>
+<line x1="32" y1="968" x2="62" y2="968" stroke="#c8721e" stroke-width="2.5"/><text x="70" y="972">SNP · home → agent</text>
+<line x1="222" y1="948" x2="252" y2="948" stroke="#23896a" stroke-width="2.5"/><text x="260" y="952">RSP · agent → home</text>
+<line x1="222" y1="968" x2="252" y2="968" stroke="#7d4fc0" stroke-width="2.5"/><text x="260" y="972">GNT · home → agent</text>
+<text x="412" y="952">L1I and GPU: REQ + GNT only</text>
+<text x="412" y="972">L1D: all four channels</text>
+<rect x="32" y="984" width="30" height="16" fill="#fdfaf4" stroke="#c9801f" stroke-dasharray="5 3" stroke-width="1.5"/><text x="70" y="996">power domain: RUN / CLOCK_GATED / RETENTION / OFF (L2 bank: no OFF)</text>
+<rect x="32" y="1008" width="30" height="16" fill="#f1f3f6" stroke="#777"/><text x="70" y="1020">always on: PMU, CLINT, PLIC, interconnect, DRAM bridge, UART</text>
+<rect x="32" y="1032" width="30" height="16" fill="url(#iso)" stroke="#999"/><text x="70" y="1044">isolation cells: clamp valid = 0, data = 0 outside RUN</text>
+<line x1="32" y1="1060" x2="62" y2="1060" stroke="#888" stroke-width="1.4" stroke-dasharray="4 3"/><text x="70" y="1064">wake lines</text>
+<line x1="222" y1="1060" x2="252" y2="1060" stroke="#c9801f" stroke-width="2" stroke-dasharray="5 3"/><text x="260" y="1064">power control (handshake, clock, isolation, reset)</text>
+</g>
+
+<!-- power states -->
+<rect x="620" y="910" width="640" height="160" rx="6" fill="#fafafa" stroke="#ccc"/>
+<text x="632" y="930" font-weight="bold">Power states of one domain</text>
+<g font-size="10" text-anchor="middle">
+<rect x="640" y="948" width="130" height="34" rx="17" fill="#e8f4f1" stroke="#237f7a" stroke-width="1.5"/><text x="705" y="969" font-weight="bold">CLOCK_GATED</text>
+<rect x="860" y="948" width="100" height="34" rx="17" fill="#d6e4f5" stroke="#12305e" stroke-width="1.5"/><text x="910" y="969" font-weight="bold">RUN</text>
+<rect x="1080" y="948" width="130" height="34" rx="17" fill="#fbf4e8" stroke="#c9801f" stroke-width="1.5"/><text x="1145" y="969" font-weight="bold">RETENTION</text>
+<rect x="1080" y="1024" width="130" height="34" rx="17" fill="#eeeeee" stroke="#555" stroke-width="1.5"/><text x="1145" y="1045" font-weight="bold">OFF</text>
+<line x1="860" y1="958" x2="772" y2="958" stroke="#444" marker-end="url(#a)"/><text x="815" y="952">WFI</text>
+<line x1="770" y1="974" x2="858" y2="974" stroke="#444" marker-end="url(#a)"/><text x="815" y="992">irq</text>
+<line x1="960" y1="958" x2="1078" y2="958" stroke="#444" marker-end="url(#a)"/><text x="1019" y="952">flush, Offline</text>
+<line x1="1080" y1="974" x2="962" y2="974" stroke="#444" marker-end="url(#a)"/><text x="1019" y="992">wake, Online</text>
+<path d="M925,982 V1033 H1078" fill="none" stroke="#444" marker-end="url(#a)"/><text x="1000" y="1028">flush, Offline, reset</text>
+<path d="M1080,1050 H895 V984" fill="none" stroke="#444" marker-end="url(#a)"/><text x="990" y="1064">wake: release reset, warm boot</text>
+<text x="705" y="1004" fill="#555">L1 still snooped</text>
+<text x="705" y="1018" fill="#555">no software needed</text>
+<text x="705" y="1048" fill="#555">RETENTION: registers kept</text>
+<text x="705" y="1062" fill="#555">OFF: registers lost</text>
+</g>
+</svg>
