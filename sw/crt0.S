@@ -4,7 +4,11 @@
    Built with -DSMP (the programs in sw/smp, ADR 019), several harts start here: hart 0 runs main; hart
    h > 0 gets its own stack, 32 KiB per hart below hart 0's, and calls secondary(h); a program without
    secondary() leaves them asleep. Without SMP nothing reads mhartid, so the single-cycle reference core,
-   which stops on CSR instructions, runs the same startup */
+   which stops on CSR instructions, runs the same startup.
+   Built with -DPM (sw/pm, plan 6; also needs -DSMP): a hart that woke from OFF (the power controller's status
+   says warm) does not start again: it jumps to its resume_addr with a0 = hartid, a1 = opaque (the SBI HSM
+   convention; hart_start and the non-retentive hart_suspend set them). On the SoC only: Spike has no power
+   controller */
 
 	.section .text.init
 	.globl _start
@@ -45,6 +49,20 @@ _start:
 	li   x31, 0
 #ifdef SMP
 	csrr t0, mhartid
+#ifdef PM
+	/* warm boot: status of this hart at 0x0300_0008 + 0x80 hartid, bit 5 */
+	li   t1, 0x03000000
+	slli t2, t0, 7
+	add  t1, t1, t2
+	ld   t2, 8(t1)
+	andi t2, t2, 32
+	beqz t2, 4f
+	mv   a0, t0
+	ld   a1, 0x20(t1)
+	ld   t2, 0x18(t1)
+	jr   t2
+4:
+#endif
 	bnez t0, 2f
 #endif
 	la   sp, _stack_top

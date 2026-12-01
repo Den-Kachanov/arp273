@@ -17,6 +17,8 @@
 //   dir_err_o              sticky: in a cycle with dir_check_i, the directory disagreed with the L1Ds (the test
 //                          raises it only when nothing is in flight), or an L1D held a line the L2 does not
 //   wb_snoops_o            snoops answered from the write-back buffer of an L1D (a PutM crossing a snoop)
+//   flush_* / online_*     per agent, the power-domain ports of its L1D (plan 6): the tests send agents out of
+//                          the directory and back while the others run
 //   hx_*                   per bank, the cycle a ReadOnce, WriteOnce or Atomic takes effect in the home (the
 //                          sram read or write of its EXEC, or its line in the entry without allocation): src,
 //                          txn, the line before it (hx_old) and whether an SC had its reservation. No L1 holds
@@ -31,6 +33,7 @@ module coh_tb #(
 	parameter int TT       = 4,
 	parameter int NB       = 1,
 	parameter int ND       = 0,
+	parameter bit GATE     = 1'b1,                          // stop an idle bank's clock, as soc_top (plan 6)
 	localparam int NDW     = (ND > 0) ? ND : 1
 ) (
 	input  logic                                clk_i,
@@ -46,6 +49,13 @@ module coh_tb #(
 	input  logic [NA*5-1:0]                     core_req_atop_i,
 	output logic [NA-1:0]                       core_rsp_valid_o,
 	output logic [NA*riscv_pkg::XLEN-1:0]       core_rsp_data_o,
+
+	input  logic [NA-1:0]                       flush_req_i,
+	input  logic [NA-1:0]                       flush_abort_i,
+	output logic [NA-1:0]                       flush_done_o,
+	output logic [NA-1:0]                       flush_aborted_o,
+	input  logic [NA-1:0]                       online_req_i,
+	output logic [NA-1:0]                       online_done_o,
 
 	output logic                                mem_req_valid_o,
 	input  logic                                mem_req_ready_i,
@@ -138,9 +148,15 @@ module coh_tb #(
 		logic          io_we;
 		logic [S-1:0]  io_wstrb;
 
-		l1d #(.AGENT_ID(a), .BYTES(L1_BYTES), .WAYS(L1_WAYS)) u_l1d (
+		l1d #(.AGENT_ID(a), .BYTES(L1_BYTES), .WAYS(L1_WAYS), .NBANKS(NB)) u_l1d (
 			.clk_i            (clk_i),
 			.rst_ni           (rst_ni),
+			.flush_req_i      (flush_req_i[a]),
+			.flush_abort_i    (flush_abort_i[a]),
+			.flush_done_o     (flush_done_o[a]),
+			.flush_aborted_o  (flush_aborted_o[a]),
+			.online_req_i     (online_req_i[a]),
+			.online_done_o    (online_done_o[a]),
 			.core_req_valid_i (core_req_valid_i[a]),
 			.core_req_ready_o (core_req_ready_o[a]),
 			.core_req_addr_i  (core_req_addr_i[a*X +: X]),
@@ -190,7 +206,8 @@ module coh_tb #(
 			end else if (u_l1d.sc_fail) begin
 				pf_kind_o[a*2 +: 2] = 2'd3;
 				pf_data_o[a*X +: X] = X'(1) << (8 * u_l1d.q_lane);
-			end else if (a_gnt_valid[a] && g.op != soc_pkg::GNT_PUT_ACK && !u_l1d.q_amo) begin
+			end else if (a_gnt_valid[a] && 4'(u_l1d.m_q) == 4'd2 &&   // M_WAIT
+			             g.op != soc_pkg::GNT_PUT_ACK && !u_l1d.q_amo) begin
 				pf_data_o[a*X +: X] = g.data[X * u_l1d.q_wi +: X];
 				pf_kind_o[a*2 +: 2] = u_l1d.q_we ? 2'd2 : 2'd1;
 			end
@@ -247,8 +264,15 @@ module coh_tb #(
 		end
 		soc_pkg::snp_t     snp;
 		soc_pkg::gnt_t     gnt;
+		logic              idle, bank_clk;
+		clk_gate u_bank_cg (
+			.clk_i     (clk_i),
+			.en_i      (~GATE | ~rst_ni | ~idle | b_req_valid[b] | b_rsp_valid[b] | m_rsp_valid[b] | (|kill)),
+			.test_en_i (1'b0),
+			.gclk_o    (bank_clk)
+		);
 		l2_bank #(.BANK_ID(b), .NBANKS(NB), .NAGENTS(NT), .BYTES(L2_BYTES / NB), .WAYS(L2_WAYS), .TT(TT)) u_l2 (
-			.clk_i           (clk_i),
+			.clk_i           (bank_clk),
 			.rst_ni          (rst_ni),
 			.req_valid_i     (b_req_valid[b]), .req_ready_o (b_req_ready[b]), .req_i (soc_pkg::req_t'(b_req[b*WQ +: WQ])),
 			.snp_valid_o     (b_snp_valid[b]), .snp_ready_i (b_snp_ready[b]), .snp_o (snp),
@@ -264,7 +288,8 @@ module coh_tb #(
 			.way_mask_i      ('1),
 			.resv_drop_o     (resv_drop[b]),
 			.resv_kill_i     (kill),
-			.perf_o          (perf)
+			.perf_o          (perf),
+			.idle_o          (idle)
 		);
 		assign b_snp[b*WS +: WS] = snp;
 		assign b_gnt[b*WG +: WG] = gnt;

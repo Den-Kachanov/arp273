@@ -1,3 +1,4 @@
+Update: the power controller, RETENTION and OFF are built, with the measured latencies and the leakage estimate ([ADR 029](029-power-controller.md)).
 Update: clock gating is built and measured: gates from the register enables and the core clock stopped in WFI ([ADR 028](028-clock-gating.md)).
 
 # ADR 023: Power management: four states per domain, a power controller with handshakes, clock gating

@@ -15,7 +15,7 @@ MOD_SRC := $(shell grep -l '^[[:space:]]*module[[:space:]]' $(sort $(wildcard $(
 XLENS   := 64 32
 VLINT   := verilator --lint-only -Wall
 
-.PHONY: help lint struct unit synth sim compare pipeview socview regress irq smp litmus fuzz release-check riscv-tests coremark bench energy area schematics schematics-all floorplan docs-img mutate spdx clean
+.PHONY: help lint struct unit synth sim compare pipeview socview regress irq smp litmus pm fuzz release-check riscv-tests coremark bench energy area schematics schematics-all floorplan docs-img mutate spdx clean
 
 help:
 	@echo "make lint            lint every module for XLEN = 64 and 32"
@@ -31,6 +31,7 @@ help:
 	@echo "make pipeview PROG=fib  interactive cycle-by-cycle view of the pipeline: build/pipeview/<PROG>.html"
 	@echo "make socview PROG=counter  the viewer for the SoC (sw/smp programs): every hart, arbiters, atomics, CLINT"
 	@echo "make smp             programs for several harts (sw/smp) on the cached SoC and on Spike (NHARTS=2|4, SOC=flat)"
+	@echo "make pm              power management programs (sw/pm) on the cached SoC (NHARTS=2|4, PARAMS=START_OFF=<mask>)"
 	@echo "make litmus          litmus tests (sw/litmus) on the SoC: MP, SB, LB, CoRR, IRIW (NHARTS=4), MP over an IPI; ITER=1000"
 	@echo "make irq             programs with interrupts (sw/irq) on the pipelined core and on Spike: exit code 0"
 	@echo "make riscv-tests     riscv-tests rv64ui-p, rv64um-p, rv64ua-p, rv64mi-p on the pipelined core (git submodule third_party/riscv-tests)"
@@ -306,6 +307,28 @@ litmus: $(SOC_SIM)
 	  grep -E '^  (allowed|forbidden)' $$b.out | sed "s/^/  $$p/"; \
 	  if [ $$c -ne 0 ]; then echo "  FAIL  $$p: exit $$c"; tail -3 $$b.out; exit 1; fi; \
 	done; echo "litmus: OK"
+
+# power management (sw/pm, plan 6): programs that suspend, stop and start harts through the power controller
+# (sw/lib/hsm.c, crt0 with -DPM), on the cached SoC only (Spike has no power controller); each exits with 0 or
+# the number of its failed check. PARAMS=START_OFF=<mask> starts harts in OFF (start_stop then starts them)
+PROGS_PM := $(basename $(notdir $(wildcard sw/pm/*.c)))
+PM_DIR    := $(BUILD)/pm_n$(NHARTS)
+PM_LIB    := sw/lib/hsm.c sw/lib/hsm_entry.S sw/lib/printf.c
+.PRECIOUS: $(PM_DIR)/%.elf
+$(PM_DIR)/%.elf: sw/pm/%.c sw/pm/pm.h $(PM_LIB) sw/lib/include/hsm.h sw/crt0.S sw/link.ld
+	@mkdir -p $(PM_DIR)
+	$(CC) $(CFLAGS) -DSMP -DPM -DHARTS=$(NHARTS) -Isw/lib/include -Wl,--no-warn-rwx-segments -T sw/link.ld \
+	  sw/crt0.S $< $(PM_LIB) -o $@
+	$(CROSS)objdump -d $@ > $(PM_DIR)/$*.dis
+pm: $(CACHE_SIM)
+	@echo "== pm on soc_top (caches), $(NHARTS) harts$(if $(PARAMS), $(PARAMS))"
+	@for p in $(PROGS_PM); do \
+	  $(MAKE) --no-print-directory -s $(PM_DIR)/$$p.bin >/dev/null || exit 1; \
+	  b=$(PM_DIR)/$$p; th=$$($(CROSS)nm $$b.elf | awk '$$3=="tohost"{print $$1}'); \
+	  TRAP_STOP=0 $(CACHE_SIM) $$b.bin /dev/null $$th 50000000 > $$b$(PTAG).out 2>&1; c=$$?; \
+	  if [ $$c -ne 0 ]; then echo "  FAIL  $$p: exit $$c"; tail -4 $$b$(PTAG).out; exit 1; fi; \
+	  echo "  pass  $$p: $$(grep -E '^hart 0' $$b$(PTAG).out)"; \
+	done; echo "pm: OK"
 
 # the release build of the pipeline (DEBUG = 0): no commit trace
 $(REL_SIM): $(PKG_SRC) $(CORE_SRC) tb/core/main.cpp

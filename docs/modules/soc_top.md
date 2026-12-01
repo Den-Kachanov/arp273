@@ -10,6 +10,7 @@ Plan of the whole SoC: [ADR 019](../adr/019-soc-architecture.md). Caches and coh
  core h ── l1d (agent 2h)  ────────────┼── xbar ────┤     ...     ├── line_arb ── mem_l_* (64-byte lines)
  dma d  (agent 2 NHARTS + d, REQ/GNT) ─┘            └─ l2_bank B ─┘
                 └─ io (below 0x8000_0000) ── rr_arbiter ─┬─ 0x0200_xxxx: clint ── msip, mtip
+                                                          ├─ 0x0300_0xxx: pmu ── power domains (a hart each)
                                                           ├─ 0x0300_1xxx: l2_ctrl ── way masks, counters
                                                           └─ otherwise:   io_* (UART, devices)
 ```
@@ -28,6 +29,27 @@ nothing in flight) and opens again, in the same cycle, when an interrupt line en
 `clk_i`, so a sleeping hart's L1D answers snoops. `mcycle` counts the core's clock (it stands still while the
 core sleeps); `mtime` does not stop. `GATE_WFI = 0` keeps every core on `clk_i`. The finer gates (one per group of
 flip-flops with a common enable) are not in the RTL: the ASIC and energy flows insert them from the enables.
+An idle L2 bank's clock stops too (`GATE_L2`, plan 6): a bank with nothing in flight and nothing to send
+(`l2_bank.idle_o`) changes no register on an edge without input, so its gate closes then and opens in the same
+cycle on a request, a snoop response, a memory answer or another bank's reservation kill.
+
+## Power domains
+
+Plan 6 ([ADR 029](../adr/029-power-controller.md), [pmu](pmu.md)): each hart (core, L1I, L1D) is a domain of the
+power controller. Its L1 clock and its core clock come from two `clk_gate` cells: the L1 clock runs except in
+RETENTION and OFF; the core clock is the WFI gate above AND the pmu's `core_en`. The domain's reset and its
+core's reset come from the pmu too (OFF: the domain is reset while it wakes, the core until its L1D is back
+online). The domain answers the pmu's request: its L1D flushes every line and leaves the directory while the core
+sleeps in WFI ([l1d](l1d.md#leaving-the-directory)); it accepts when that is done, and denies when an interrupt
+enabled in the core's `mie` comes first (the core then leaves WFI). On accept the L1I is invalidated.
+
+Every output of a domain toward the always-on logic (requests, responses, ready signals, the uncached port, the
+trace, the counters, its answers to the pmu) passes a `dom_out`: [`poison`](../../rtl/common/poison.sv) (in
+simulation, a new random value every cycle while the domain is isolated) and then an
+[`iso`](../../rtl/common/iso.sv) cell clamping it to 0. One `dom_out` per signal or bus, so that the simulator
+sees each on its own. In simulation it is an error if a grant, a snoop or an uncached response reaches an
+isolated hart. `TEST_ISO_BYPASS` (tests only) leaves the last hart's outputs without isolation: the poison then
+makes the run fail. `START_OFF` (a bit per hart) leaves harts in OFF after the reset until `hart_start`.
 
 **I/O-coherent ports** (`NDMA`, for the GPU and DMA engines): `REQ` and `GNT` only, `soc_pkg::req_t` /
 `gnt_t` flattened (port `d` in `[d*REQ_W +: REQ_W]`). An I/O agent holds no line, so it gets no snoop and sends
@@ -55,6 +77,9 @@ any order.
 | `NBANKS` | 1 | L2 banks, a power of two (`make ... NBANKS=2`) |
 | `NDMA` | 0 | I/O-coherent ports |
 | `GATE_WFI` | 1 | stop a core's clock while it sleeps in `WFI` |
+| `GATE_L2` | 1 | stop an idle L2 bank's clock (plan 6) |
+| `START_OFF` | 0 | bit h: hart h leaves the reset in OFF (plan 6) |
+| `TEST_ISO_BYPASS` | 0 | tests only: the last hart's outputs without isolation |
 
 Harness: `tb/soc/main.cpp` (line memory with `MEM_STALL`, `MEM_LAT`; UART on the uncached port; prints the
 cache counters). `make ... CORE=soc` runs it with one hart (`sim`, `compare`, `regress`, `fuzz`,
@@ -97,6 +122,18 @@ Testing:
   line; its `mcycle` stood still); the wake-up by `msip` and the snoop to a sleeping hart (two harts) check the
   same. All fail with `GATE_WFI = 0`.
 - `make smp` (2 and 4 harts), `make litmus` (below).
+- Power domains: `tb/unit/test_pmu_soc.py` (two harts, XLEN 64 and 32): RETENTION keeps the core's registers
+  and continues after the WFI, while asleep neither clock of the domain moves and its L1I is empty; OFF resets
+  the hart (its L1 counters start from 0) and it resumes at `resume_addr`; an interrupt 0–40 cycles into the
+  flush or while the `Offline` messages go out makes the domain deny with its data intact; the last-hart rule;
+  `hart_start` of a hart left in OFF by `START_OFF`; and the poison makes a build without one domain's
+  isolation fail. Hart 0 reads the lines a sleeping hart had dirty (the banks fail the run on a snoop to an
+  offline agent). `make pm NHARTS=2|4 [PARAMS=START_OFF=...]` runs `sw/pm` (`hsm.c`): retentive and
+  non-retentive suspend, stop and start, a reservation across a sleep, the idle policy. Mutation check:
+  `scripts/mutants/soc_top_pm.py` (11), `dom_out.py` (3). The coherence tester stops every idle bank's
+  clock and checks that it is stopped at quiescence.
+- `test_store_hit_then_uncached_load`: a store hit next to an uncached load (the L1D's store buffer, fixed in
+  plan 6).
 - Mutation check `scripts/mutants/soc_top.py`, 8 mutants, all caught. The units: [l1i](l1i.md),
   [l1d](l1d.md), [xbar](xbar.md), [l2_bank](l2_bank.md).
 

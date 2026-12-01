@@ -28,7 +28,10 @@
 //   Atomic     as WriteOnce, also the requester's own copy; read-modify-write in the sram; old line back.
 //              LR: as ReadOnce, sets the reservation. SC: with the reservation as WriteOnce and answers 0,
 //              else nothing and answers 1 at the byte of offset
-//   Offline    drops the agent's reservation; Online: nothing. Both only answer.
+//   Offline    drops the agent's reservation and marks the agent offline (plan 6: its L1D has given up every
+//              line first, so it is in no sharer vector and owns nothing); Online marks it online again.
+//              Both only answer. In simulation it is an error if an offline agent is snooped or sends anything
+//              but Online, or if an Offline finds the agent still in the directory.
 // Reservations (LR/SC): one per agent, a line; cleared for the other agents by GetM, WriteOnce, a successful
 // SC and an atomic to that line; the agent's own accesses never clear it, its SC and Offline do. With several
 // banks an agent still has one reservation: when this bank sets one by an LR or ends one by an SC or Offline
@@ -82,7 +85,10 @@ module l2_bank #(
 	output logic [NAGENTS-1:0]            resv_drop_o,
 	input  logic [NAGENTS-1:0]            resv_kill_i,
 
-	output soc_pkg::l2_perf_t             perf_o
+	output soc_pkg::l2_perf_t             perf_o,
+	// plan 6: nothing in flight and nothing to send; with no request, response, memory answer or reservation
+	// kill arriving, a clock edge would change no register (the SoC stops the bank's clock then)
+	output logic                          idle_o
 );
 
 	localparam int SETS   = BYTES / (soc_pkg::LINE_BYTES * WAYS);
@@ -143,6 +149,7 @@ module l2_bank #(
 	logic [WAYS-2:0]         plru_q [SETS];
 
 	logic [NAGENTS-1:0]      resv_v_q;
+	logic [NAGENTS-1:0]      off_q;                       // offline agents (plan 6)
 	logic [NAGENTS-1:0]      resv_drop_q;
 	logic [soc_pkg::LA_W-1:0]         resv_l_q [NAGENTS];
 
@@ -210,6 +217,11 @@ module l2_bank #(
 	assign perf_o          = perf_q;
 	assign rsp_ready_o     = 1'b1;
 	assign resv_drop_o     = resv_drop_q;
+	// Everything else in flight belongs to a valid entry: a snoop to send (the entry waits for its responses), a
+	// memory request or answer (an entry in WBW or FILLW; a NAW entry ends with the memory's answer), a fill (an
+	// entry in FILLW), the controller's second cycle (USE_WB: an entry in WB; USE_EXEC ends its entry in the same
+	// edge); resv_drop_q is raised only with a grant. The checks below hold this in every simulation
+	assign idle_o          = t_valid_q == '0 && !gnt_valid_q;
 
 	logic gnt_free, snp_free;
 	assign gnt_free = ~gnt_valid_q | gnt_ready_i;
@@ -508,6 +520,7 @@ module l2_bank #(
 			for (int s = 0; s < SETS; s++) plru_q[s] <= '0;
 			resv_v_q    <= '0;
 			resv_drop_q <= '0;
+			off_q       <= '0;
 			t_valid_q   <= '0;
 			snp_valid_q <= 1'b0;
 			gnt_valid_q <= 1'b0;
@@ -719,8 +732,12 @@ module l2_bank #(
 								gnt_q.op      <= soc_pkg::GNT_OFFLINE_ACK;
 								resv_v_q[ai(src)] <= 1'b0;
 								resv_drop_q[ai(src)] <= 1'b1;
+								off_q[ai(src)] <= 1'b1;
 							end
-							default: gnt_q.op <= soc_pkg::GNT_ONLINE_ACK;
+							default: begin                                 // REQ_ONLINE
+								gnt_q.op       <= soc_pkg::GNT_ONLINE_ACK;
+								off_q[ai(src)] <= 1'b0;
+							end
 						endcase
 					end
 				end
@@ -878,5 +895,25 @@ module l2_bank #(
 				if (clr_resv[a] && resv_l_q[a] == t_line_q[(ctl_q == C_USE_EXEC) ? ue : act_e_i]) resv_v_q[a] <= 1'b0;
 		end
 	end
+
+`ifndef SYNTHESIS
+	// plan 6: an offline agent is not in the directory, is never snooped and sends only Online; idle_o is complete
+	logic reset_seen;
+	initial reset_seen = 1'b0;
+	always @(posedge clk_i) if (!rst_ni) reset_seen <= 1'b1;
+	always @(posedge clk_i) if (reset_seen && rst_ni) begin
+		if (req_valid_i && req_ready_o && off_q[ai(req_i.src)] && req_i.op != soc_pkg::REQ_ONLINE)
+			$error("l2_bank %0d: request %0d from offline agent %0d", BANK_ID, req_i.op, req_i.src);
+		if (snp_valid_o && snp_ready_i && off_q[ai(snp_o.dst)])
+			$error("l2_bank %0d: snoop to offline agent %0d, line %h", BANK_ID, snp_o.dst, snp_o.line);
+		if (t_valid_q == '0 && (snp_valid_q || mem_valid_q || mem_busy_q || fill_pend_q || ctl_q != C_IDLE ||
+		                        (resv_drop_q != '0 && !gnt_valid_q)))
+			$error("l2_bank %0d: work in flight without a transaction (idle_o would stop the clock)", BANK_ID);
+		if (gnt_valid_o && gnt_ready_i && gnt_o.op == soc_pkg::GNT_OFFLINE_ACK)
+			for (int k = 0; k < NL; k++)
+				if ((st_q[k] == D_S && sh_q[k][ai(gnt_o.dst)]) || (st_q[k] == D_M && own_q[k] == gnt_o.dst))
+					$error("l2_bank %0d: agent %0d went offline still holding entry %0d", BANK_ID, gnt_o.dst, k);
+	end
+`endif
 
 endmodule

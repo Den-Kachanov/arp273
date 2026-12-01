@@ -6,7 +6,7 @@ Every mutant is also killed by tb/unit/test_coherence.py alone (`mutate.py l1d -
 """
 
 RTL = "rtl/cache/l1d.sv"
-TEST = ["tb/unit/test_l1d.py", "tb/unit/test_coherence.py"]
+TEST = ["tb/unit/test_l1d.py", "tb/unit/test_coherence.py", "tb/unit/test_soc_cached.py"]
 KEXPR = "64"
 
 MUTANTS = [
@@ -65,6 +65,29 @@ MUTANTS = [
      "assign far      = q_amo && !is_lr && !is_sc && !hit;"),
     ("PutS of a far atomic's line not sent", "\t\t\t\t\t\t\treq_q             <= mkreq(soc_pkg::REQ_PUTS, q_la, '0, '0, '1, d_rdata[hw]);",
      "\t\t\t\t\t\t\treq_q             <= mkreq(soc_pkg::REQ_GETS, q_la, '0, '0, '1, d_rdata[hw]);"),
-    ("snoop may start while the AMO writes", "m_q != M_LOOK && m_q != M_REREAD && m_q != M_AMOW && !gnt_valid_i;",
-     "m_q != M_LOOK && m_q != M_REREAD && !gnt_valid_i;"),
+    ("snoop may start while the AMO writes", "m_q != M_LOOK && m_q != M_REREAD && m_q != M_AMOW && m_q != M_FREAD &&",
+     "m_q != M_LOOK && m_q != M_REREAD && m_q != M_FREAD &&"),
+    ("snoop may start while the flush reads a set", "m_q != M_LOOK && m_q != M_REREAD && m_q != M_AMOW && m_q != M_FREAD &&",
+     "m_q != M_LOOK && m_q != M_REREAD && m_q != M_AMOW &&"),
+    # plan 6: leaving the directory
+    ("flush gives up a dirty line without its data",
+     "req_q       <= mkreq((st_q[{fl_set_q, fl_way}] == L_M) ? soc_pkg::REQ_PUTM : soc_pkg::REQ_PUTS,",
+     "req_q       <= mkreq(soc_pkg::REQ_PUTS,"),
+    ("flush moves on before the PutAck", "M_FWAIT: if (!wb_valid_q && !req_valid_q) m_q <= M_FSCAN;",
+     "M_FWAIT: if (!req_valid_q) m_q <= M_FSCAN;"),
+    ("flush skips the last set", "assign fl_last_set  = fl_set_q == SET_W'(SETS - 1);",
+     "assign fl_last_set  = fl_set_q == SET_W'(SETS - 2);"),
+    ("Offline and Online to the first bank only", "assign fl_last_bank = int'(fl_bank_q) == NBANKS - 1;",
+     "assign fl_last_bank = 1'b1;"),
+    ("an abort after Offline is ignored", "m_q       <= fl_abort ? M_FON : M_DOWN;          // an abort after Offline: rejoin at once",
+     "m_q       <= M_DOWN;"),
+    ("the reservation survives the flush", "resv_v_q   <= 1'b0;                     // the reservation ends with the power-down",
+     "resv_v_q   <= resv_v_q;"),
+    ("an abort between lines is ignored", "M_FSCAN: if (fl_abort) begin", "M_FSCAN: if (1'b0) begin"),
+    ("Online answered without the acks", "assign online_done_o   = m_q == M_FON && fl_ack && fl_last_bank && !fl_abort_q;",
+     "assign online_done_o   = m_q == M_FON && !fl_abort_q;"),
+    # plan 6: an uncached access next to a store hit
+    ("an uncached load counts as reading the srams",
+     "assign acc_rd           = accept && (!core_req_we_i || core_req_amo_i) && soc_pkg::cacheable(core_req_addr_i);",
+     "assign acc_rd           = accept && (!core_req_we_i || core_req_amo_i);"),
 ]

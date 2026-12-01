@@ -1,3 +1,5 @@
+Update: an uncached load next to a store hit no longer counts as reading the srams, so the store is never buffered outside `M_LOOK` ([ADR 029](029-power-controller.md)).
+
 # ADR 025: A one-word store buffer in the L1D
 
 ## Context

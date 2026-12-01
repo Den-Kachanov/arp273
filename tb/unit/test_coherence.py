@@ -10,6 +10,11 @@ against the L1Ds at the end (both in coh_tb.sv); a watchdog fails a request with
 ND I/O-coherent agents (plan 4.3, tb/unit/io_agent.py) add ReadOnce, WriteOnce and Atomic of whole lines; their
 requests and the L1Ds' far atomics take effect in the home (coh_tb.sv hx_*).
 
+Power (plan 6): an agent's stream also holds "sleep" steps: with nothing in flight its L1D flushes every line
+and leaves the directory (Offline to every bank), stays out a while, and comes back (Online); some flushes are
+aborted (before or after the Offline). The banks fail the run if an offline agent is snooped or still holds a
+line; the L1D if it holds one while out.
+
 COH_SEEDS (default "1-2") and COH_OPS (default 3000 per agent) set the size of the random runs; the plan's
 full run is COH_SEEDS=1-20 COH_OPS=20000.
 """
@@ -24,7 +29,7 @@ import common
 import io_agent
 import pytest
 from cocotb.clock import Clock
-from cocotb.triggers import Event, FallingEdge, RisingEdge
+from cocotb.triggers import Event, FallingEdge, RisingEdge, Timer
 
 RAM = 0x8000_0000
 L1_SETS, L1_WAYS = 4, 2
@@ -44,6 +49,11 @@ class Op:
         self.kind, self.addr, self.wstrb, self.wdata, self.atop = kind, addr, wstrb, wdata, atop
         self.done, self.rsp, self.seen = Event(), None, None
         self.since = None                      # first offered, then accepted (the watchdog)
+        self.down = 0                          # sleep: cycles out of the directory
+        self.abort_at = None                   # sleep: abort after this many cycles of flush, or "off" (in M_FOFF)
+
+
+M_FOFF = 10                                    # l1d main_e values used here
 
 
 class Tester:
@@ -63,8 +73,13 @@ class Tester:
         self.rng = random.Random(seed)
         self.cycle = 0
         self.mem = coh.LineMemory(dut, stall=stall, seed=seed)
+        self.pw = [None] * na                  # per agent: [phase, op, cycles] of a sleep step
+        self.sleeps = {"done": 0, "aborted": 0}
+        self.pw_check_online = []
         for s in ("valid", "addr", "we", "wstrb", "wdata", "amo", "atop"):
             getattr(dut, f"core_req_{s}_i").value = 0
+        for s in ("flush_req_i", "flush_abort_i", "online_req_i"):
+            getattr(dut, s).value = 0
         dut.dir_check_i.value = 0
         dut.dma_req_valid_i.value = 0
         dut.dma_req_i.value = 0
@@ -104,8 +119,23 @@ class Tester:
         while True:
             # drive: the head of each queue (a new request may be offered in the cycle the last one is looked up)
             valid = addr = we = wstrb = wdata = amo = atop = 0
+            freq = fabort = oreq = 0
             for a in range(self.na):
-                if self.queue[a] and self.gap[a] == 0:
+                if self.pw[a] is None and self.queue[a] and self.queue[a][0].kind == "sleep" and \
+                        not self.flight[a] and self.gap[a] == 0:
+                    self.pw[a] = ["flush", self.queue[a].pop(0), 0]
+                    self.pw[a][1].since = self.cycle
+                if self.pw[a] is not None:
+                    phase, op, n = self.pw[a]
+                    if phase == "flush":
+                        freq |= 1 << a
+                        late = op.abort_at == "off" and int(dut.g_a[a].u_l1d.m_q.value) == M_FOFF
+                        if late or (isinstance(op.abort_at, int) and n >= op.abort_at):
+                            fabort |= 1 << a
+                    elif phase == "online":
+                        oreq |= 1 << a
+                    continue
+                if self.queue[a] and self.gap[a] == 0 and self.queue[a][0].kind != "sleep":
                     op = self.queue[a][0]
                     valid |= 1 << a
                     addr |= op.addr << (a * X)
@@ -121,6 +151,9 @@ class Tester:
             dut.core_req_wdata_i.value = wdata
             dut.core_req_amo_i.value = amo
             dut.core_req_atop_i.value = atop
+            dut.flush_req_i.value = freq
+            dut.flush_abort_i.value = fabort
+            dut.online_req_i.value = oreq
             ivalid = ireq = 0
             for d, p in enumerate(self.io):
                 r = p.offer(X)
@@ -137,10 +170,48 @@ class Tester:
             if self.cycle % 100_000 == 0:
                 dut._log.info(f"cycle {self.cycle}: {self.chk.counts}, queued {[len(q) for q in self.queue]}")
             if int(dut.rst_ni.value):
+                self._sample_power()
                 self._sample(valid)
                 if self.io:
                     self._sample_io(ivalid)
             await FallingEdge(dut.clk_i)
+
+    def _sample_power(self):
+        """the sleep steps: flush until done or aborted, out for op.down cycles, Online until done"""
+        dut = self.dut
+        done, aborted, onl = (int(dut.flush_done_o.value), int(dut.flush_aborted_o.value),
+                              int(dut.online_done_o.value))
+        for a, _ in self.pw_check_online:      # one cycle after online_done: Online reached every bank
+            for b in range(self.nb_banks):
+                assert not (int(dut.g_b[b].u_l2.off_q.value) >> a) & 1, \
+                    f"cycle {self.cycle}: agent {a} back online but still offline in bank {b}"
+        self.pw_check_online = []
+        for a in range(self.na):
+            if self.pw[a] is None:
+                assert not (done >> a) & 1 and not (aborted >> a) & 1 and not (onl >> a) & 1, \
+                    f"cycle {self.cycle}: agent {a} power answer without a request"
+                continue
+            phase, op, n = self.pw[a]
+            self.pw[a][2] = n + 1
+            assert n < WATCHDOG, f"watchdog: agent {a} stuck in {phase} for {n} cycles"
+            if phase == "flush" and (aborted >> a) & 1:
+                self.pw[a] = None
+                self.sleeps["aborted"] += 1
+                op.rsp = "aborted"
+                op.done.set()
+            elif phase == "flush" and (done >> a) & 1:
+                self.pw[a] = ["down", op, 0]
+                for b in range(self.nb_banks):      # Offline reached every bank
+                    assert (int(dut.g_b[b].u_l2.off_q.value) >> a) & 1, \
+                        f"cycle {self.cycle}: agent {a} out of the directory but not offline in bank {b}"
+            elif phase == "down" and n >= op.down:
+                self.pw[a] = ["online", op, 0]
+            elif phase == "online" and (onl >> a) & 1:
+                self.pw[a] = None
+                self.pw_check_online.append((a, self.cycle))
+                self.sleeps["done"] += 1
+                op.rsp = "done"
+                op.done.set()
 
     def _sample(self, valid):
         dut, X = self.dut, self.xlen
@@ -242,12 +313,15 @@ class Tester:
         for b in range(self.nb_banks):
             if (hv >> b) & 1:
                 src, txn = self._field(srcs, b, coh.AGENT_W), self._field(txns, b, coh.TXN_W)
-                lr = src >= self.na and txn in self.io[src - self.na].flight and \
-                    self.io[src - self.na].flight[txn].atop == "lr"
-                events.append((lr, b, src, txn))
-        # the banks of one cycle act at once: a bank learns of another bank's LR one cycle later (resv_kill_i),
-        # so an SC in the same cycle as an LR of its agent in another bank is ordered before that LR
-        for _, b, src, txn in sorted(events):
+                io_op = self.io[src - self.na].flight.get(txn) if src >= self.na else None
+                lr = io_op is not None and io_op.atop == "lr"
+                sc_fail = io_op is not None and io_op.atop == "sc" and not (scoks >> b) & 1
+                events.append((lr, sc_fail, b, src, txn))
+        # the banks of one cycle act at once: a bank learns of another bank's LR, SC or Offline one cycle later
+        # (resv_kill_i). So an SC in the same cycle as an LR of its agent in another bank is ordered before that
+        # LR, and a successful SC before a failing SC of the same agent in another bank (an I/O agent may have
+        # both in flight: either order is allowed, the failing one must not take the reservation from the other)
+        for _, _, b, src, txn in sorted(events):
             old, scok = self._field(olds, b, coh.LINE_BITS), (scoks >> b) & 1
             if src < self.na:
                 pend = [o for o in self.flight[src] if o.seen is None]
@@ -334,7 +408,8 @@ class Tester:
 
     async def idle(self):
         """until every request has its answer (the watchdog in _sample fails one that hangs)"""
-        while any(self.queue) or any(self.flight) or any(p.busy() for p in self.io):
+        while any(self.queue) or any(self.flight) or any(p.busy() for p in self.io) or \
+                any(p is not None for p in self.pw):
             await RisingEdge(self.dut.clk_i)
 
     async def check_directory(self):
@@ -342,6 +417,12 @@ class Tester:
         await self.idle()
         for _ in range(200):
             await RisingEdge(self.dut.clk_i)
+        # plan 6: nothing in flight, so every bank is idle and its clock stopped
+        for _ in range(10):
+            await RisingEdge(self.dut.clk_i)
+            await Timer(1, "ns")
+            for b in range(self.nb_banks):
+                assert not int(self.dut.g_b[b].bank_clk.value), f"bank {b}'s clock runs while it is idle"
         await FallingEdge(self.dut.clk_i)
         self.dut.dir_check_i.value = 1
         await FallingEdge(self.dut.clk_i)
@@ -369,9 +450,20 @@ class Tester:
         return Op("amo", a & ~(self.nb - 1) | (off % self.nb), self.lanes(off, n),
                   (value & ((1 << (8 * n)) - 1)) << (8 * (off % self.nb)), name)
 
+    def sleep(self, down, abort_at=None):
+        op = Op("sleep", 0)
+        op.down, op.abort_at = down, abort_at
+        return op
+
     def random_ops(self, rng, count):
         ops = []
         while len(ops) < count:
+            if rng.random() < 0.004:
+                # leave the directory and come back; a quarter of them aborted, early, late or after the Offline
+                r = rng.random()
+                ops.append(self.sleep(rng.randrange(60), None if r < 0.75 else
+                                      rng.choice([0, 3, 20, "off"])))
+                continue
             line = rng.choice(HOT) if rng.random() < 0.7 else rng.choice(COLD)
             # two hot words per line (true sharing), any word now and then (false sharing)
             word = rng.choice([0, 1]) if rng.random() < 0.8 else rng.randrange(coh.LINE_BYTES // 8)
@@ -430,7 +522,8 @@ async def test_random_traffic(dut):
         assert c["load"] and c["store"] and c["amo"] and c["lr"] and c["sc_ok"] and c["sc_fail"], c
         if t.io:
             assert c.get("io_read") and c.get("io_write") and c.get("io_amo") and c.get("io_sc_ok"), c
-        dut._log.info(f"seed {seed}: {c}")
+        assert t.sleeps["done"] and t.sleeps["aborted"], t.sleeps
+        dut._log.info(f"seed {seed}: {c}, sleeps {t.sleeps}")
 
 
 async def lock(t, a, line, iters, counter_line):
@@ -550,8 +643,107 @@ async def test_reservation_kept_by_own_store(dut):
     await t.check_directory()
 
 
+async def dirty_lines(t, a, lines, base):
+    """agent a writes word 0 of each line (so it holds them in M); returns the values"""
+    vals = {}
+    for k, ln in enumerate(lines):
+        vals[ln] = base + k
+        await t.access(a, t.store(ln, 0, 4, vals[ln]))
+    return vals
+
+
+@cocotb.test()
+async def test_agent_offline_then_write(dut):
+    """Agent 0 holds a line in M and leaves the directory (its PutM writes the line back); agent 1 then writes
+    another word of it: agent 1 and agent 0 (back online) see both words"""
+    t = Tester(dut, na_of(), stall_of())
+    await t.reset()
+    ln = HOT[0]
+    await t.access(0, t.store(ln, 0, 4, 0xAAAA))
+    assert await t.access(0, t.sleep(5)) == "done"
+    await t.access(1, t.store(ln, 8, 4, 0xBBBB))
+    assert await t.access(1, t.load(ln, 0)) & 0xFFFF_FFFF == 0xAAAA
+    assert await t.access(0, t.load(ln, 0)) & 0xFFFF_FFFF == 0xAAAA
+    assert await t.access(0, t.load(ln, 8)) & 0xFFFF_FFFF == 0xBBBB
+    await t.check_directory()
+
+
+@cocotb.test()
+async def test_flush_writes_back_every_dirty_line(dut):
+    """Agent 0 fills its L1D (8 lines in M: every set, both ways); after the flush the L2 has every value
+    (agent 1 reads them) and agent 0 holds nothing (the directory check, the L1D's own assertion)"""
+    t = Tester(dut, na_of(), stall_of())
+    await t.reset()
+    lines = [0, 4, 1, 5, 2, 6, 3, 7]           # every set, both ways
+    vals = await dirty_lines(t, 0, lines, 0x5000)
+    assert await t.access(0, t.sleep(10)) == "done"
+    for ln, v in vals.items():
+        assert await t.access(1, t.load(ln, 0)) & 0xFFFF_FFFF == v, f"line {ln}"
+    await t.check_directory()
+
+
+@cocotb.test()
+async def test_flush_with_snoops_in_flight(dut):
+    """While agent 0 flushes 8 dirty lines, the other agents load and store the same lines: every snoop meets
+    the line in the L1D, in the write-back buffer or already gone; the values stay right"""
+    t = Tester(dut, na_of(), stall_of())
+    await t.reset()
+    lines = [0, 4, 1, 5, 2, 6, 3, 7]
+    for delay in range(0, 24, 3):
+        await dirty_lines(t, 0, lines, 0x100 * delay)
+        sl = t.submit(0, t.sleep(4))
+        for _ in range(delay):
+            await RisingEdge(dut.clk_i)
+        ops = []
+        for k, ln in enumerate(lines):
+            b = 1 + k % (t.na - 1)
+            ops.append(t.submit(b, t.load(ln, 0)))
+            ops.append(t.submit(b, t.store(ln, 16, 4, 0x77 + k)))
+        for op in ops:
+            await op.done.wait()
+        await sl.done.wait()
+        await t.idle()
+        for k, ln in enumerate(lines):
+            assert await t.access(0, t.load(ln, 0)) & 0xFFFF_FFFF == 0x100 * delay + k
+            assert await t.access(0, t.load(ln, 16)) & 0xFFFF_FFFF == 0x77 + k
+    await t.check_directory()
+
+
+@cocotb.test()
+async def test_flush_abort_between_lines(dut):
+    """An abort after 0..40 cycles of the flush: the L1D stops between lines (or, after the Offline, comes
+    back online), answers aborted, and serves its core again with the right data"""
+    t = Tester(dut, na_of(), stall_of())
+    await t.reset()
+    lines = [0, 4, 1, 5, 2, 6, 3, 7]
+    for at in [0, 1, 2, 5, 9, 14, 20, 30, 40, "off"]:
+        vals = await dirty_lines(t, 0, lines, 0x9000)
+        r = await t.access(0, t.sleep(3, abort_at=at))
+        assert r == "aborted", f"abort at {at}: {r}"
+        for ln, v in vals.items():
+            assert await t.access(0, t.load(ln, 0)) & 0xFFFF_FFFF == v
+        await t.access(1, t.store(lines[0], 8, 4, 0x1234))
+        assert await t.access(0, t.load(lines[0], 8)) & 0xFFFF_FFFF == 0x1234
+    await t.check_directory()
+
+
+@cocotb.test()
+async def test_offline_clears_reservation(dut):
+    """LR by agent 0, a sleep, then its SC fails and writes nothing (the reservation ends with Offline)"""
+    t = Tester(dut, na_of(), stall_of())
+    await t.reset()
+    ln = HOT[3]
+    await t.access(0, t.store(ln, 0, 4, 0x11))
+    await t.access(0, t.atomic("lr", ln, 0, 4))
+    assert await t.access(0, t.sleep(2)) == "done"
+    r = await t.access(0, t.atomic("sc", ln, 0, 4, 0x55))
+    assert r & 0xFFFF_FFFF == 1, f"SC answered {r:#x} after a sleep"
+    assert await t.access(1, t.load(ln, 0)) & 0xFFFF_FFFF == 0x11
+    await t.check_directory()
+
+
 def sources():
-    return [str(common.source(m)) for m in ("sram", "l1d", "xbar_route", "xbar", "l2_bank", "line_arb")]
+    return [str(common.source(m)) for m in ("sram", "l1d", "xbar_route", "xbar", "l2_bank", "line_arb", "clk_gate")]
 
 
 # (xlen, L1Ds, memory stall, banks, I/O agents). One bank: every L1D count, both XLENs, with and without

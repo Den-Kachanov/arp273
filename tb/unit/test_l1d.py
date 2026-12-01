@@ -68,6 +68,8 @@ async def setup(dut):
     home = coh.HomeModel(dut, xlen)
     io = Io(dut)
     core = coh.CorePort(dut, xlen)
+    for s in (dut.flush_req_i, dut.flush_abort_i, dut.online_req_i):      # the power domain (plan 6): idle
+        s.value = 0
     dut.rst_ni.value = 0
     for _ in range(3):
         await RisingEdge(dut.clk_i)

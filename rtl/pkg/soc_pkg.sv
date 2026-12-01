@@ -77,6 +77,9 @@ package soc_pkg;
 		logic [LINE_BITS-1:0] data;
 	} gnt_t;
 
+	// the power state of a domain (plan 6, ADR 023): its value in the power controller's registers
+	typedef enum logic [1:0] { PWR_RUN, PWR_CLOCK_GATED, PWR_RETENTION, PWR_OFF } pwr_state_e;
+
 	// widths of the messages (for code that cannot take $bits of a package type: the Yosys 0.66 front end)
 	localparam int REQ_W = 4 + AGENT_W + TXN_W + LA_W + OFF_W + 5 + 1 + LINE_BYTES + LINE_BITS;
 	localparam int SNP_W = 2 + AGENT_W + LA_W;

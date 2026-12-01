@@ -95,6 +95,7 @@ The core has no address decoder of its own: every address goes out on its ports.
 |---|---|---|
 | `0x0000_0000` | — | Boot ROM |
 | `0x0200_0000` | CLINT: a model in the core harness; the RTL in `soc_top` ([modules/clint.md](modules/clint.md)) | CLINT (`rtl/soc/clint.sv`): `msip`, `mtimecmp`, `mtime` |
+| `0x0300_0000` | Power controller in `soc_top` ([modules/pmu.md](modules/pmu.md)) | the same |
 | `0x0300_1000` | L2 control block in `soc_top` ([modules/l2_ctrl.md](modules/l2_ctrl.md)) | the same |
 | `0x0C00_0000` | — | PLIC |
 | `0x1000_0000` | — | UART |
@@ -125,6 +126,31 @@ Spike and on both cores (`sw/link.ld`, `sw/crt0.S`).
 - **L2 control block** (`0x0300_1000`): the way mask of every agent (reset: all ways; a cache cannot get zero;
   an I/O agent with zero allocates nothing), every bank's counters (`0x400 + 8·(16·b + k)`), the geometry
   (`0x800`). [modules/l2_ctrl.md](modules/l2_ctrl.md) has the map.
+
+## Power states of the SoC
+
+Plan 6 ([ADR 029](adr/029-power-controller.md), [modules/pmu.md](modules/pmu.md)). Each hart (core, L1I, L1D) is a
+power domain with four states:
+
+| State | Entered | Core | L1s | Coherence | Leaves |
+|---|---|---|---|---|---|
+| RUN | | runs | run | in the directory | |
+| CLOCK_GATED | WFI, by itself | clock stopped, kept | clock runs: snoops answered | in the directory | an interrupt enabled in `mie` |
+| RETENTION | `target` = 2, then WFI | clock stopped, registers kept | stopped, L1D cleaned, L1I invalidated | out (`Offline`) | a line of `wake_mask`; continues after the WFI |
+| OFF | `target` = 3, then WFI | reset | reset (cleaned first) | out | a line of `wake_mask` or `hart_start`; warm boot at `resume_addr` |
+
+The power controller at `0x0300_0000` holds per hart `target`, `status`, `wake_mask`, `resume_addr`, `opaque`
+and counters of cycles per state and of the transitions. It refuses a deep state that would leave no hart able
+to wake (`wake_mask` 0 and no other hart running) unless system suspend is allowed. An interrupt enabled in `mie`
+that arrives while the L1D leaves the directory cancels the request (the hart continues after its WFI;
+`status.deny` = 1). An LR reservation does not survive a deep state. `soc_top` parameter `START_OFF` leaves harts
+in OFF after the reset.
+
+Software (M-mode, `sw/lib/hsm.c`): `hart_start`, `hart_stop`, `hart_suspend` (retentive: RETENTION;
+non-retentive: OFF), `hart_get_status` with the arguments and return codes of the SBI HSM extension. After an
+OFF the hart restarts at the reset address; `sw/crt0.S` built with `-DPM` reads its `status` and, if it says
+warm, jumps to `resume_addr` with `a0` = hartid and `a1` = `opaque`. Programs that use the power controller run
+on the SoC only (Spike has none). `mcycle` and `minstret` restart from 0 after an OFF.
 
 ## Ports
 
@@ -180,6 +206,7 @@ until place-and-route on the FPGA.
 
 Planned ([ADR 019](adr/019-soc-architecture.md)): the PLIC (external interrupts now come straight from the harness), the C,
 Zba, Zbb, Zicbom and Zicboz extensions, user mode and PMP, the PMA checks and the SoC bus (AXI4 to memory,
-AXI-Lite to the devices), the power controller, the GPU, the out-of-order cores Spica and Naos (F and D for Naos are to be
+AXI-Lite to the devices), power gating on the chip (the RETENTION and OFF sequences, isolation and resets are
+built; the flows have no power domains, ADR 029), the GPU, the out-of-order cores Spica and Naos (F and D for Naos are to be
 evaluated). In the reserve: the vector unit, supervisor mode and virtual memory (Linux), a debug
 module. Not planned: misaligned access in hardware.

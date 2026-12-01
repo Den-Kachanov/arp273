@@ -171,6 +171,25 @@ async def test_program_through_caches(dut):
 
 
 @cocotb.test()
+async def test_store_hit_then_uncached_load(dut):
+    """A store hit followed at once by an uncached load (mtime): the store is written at once (it used to wait in
+    the store buffer, which then lived on outside M_LOOK where a snoop could read the line without it; the
+    L1D's own check failed); the line keeps every store"""
+    if nharts() != 1:
+        return
+    x64 = common.xlen() == 64
+    st, ld = (asm.sd, asm.ld) if x64 else (asm.sw, asm.lw)
+    prog = [asm.auipc(30, 1), asm.lui(23, 0x0200C)] + li(5, 0x55) + [st(5, 0, 30), ld(6, 0, 30)]
+    for k in range(4):
+        prog += [asm.addi(5, 5, 1), st(5, 8 * (k + 1), 30), asm.lw(24, -8, 23)]
+    prog += [ld(10, 8, 30), ld(11, 16, 30), ld(12, 24, 30), ld(13, 32, 30), asm.EBREAK]
+    r = Run(dut, prog, 0.0, 1)
+    await r.run(lambda c: False)
+    g = regs(r.trace)
+    assert [g[10], g[11], g[12], g[13]] == [0x56, 0x57, 0x58, 0x59], [hex(g[k]) for k in (10, 11, 12, 13)]
+
+
+@cocotb.test()
 async def test_l2_ctrl_from_software(dut):
     """Software reads the L2 geometry and a counter at 0x0300_1000 and sets way masks: a zero mask of the
     L1D is ignored, the L1I's mask takes, and a one-way mask of the L1D makes lines of one set evict each other"""
@@ -416,7 +435,8 @@ async def test_snoop_while_wfi(dut):
 def test_soc_cached_runner(xlen, nh):
     """Build the cached SoC with one or two harts (Sol 2) and small caches for this XLEN and run the cocotb tests"""
     srcs = [str(common.source(m)) for m in MODULES + ("core_pipe", "rr_arbiter", "clint", "sram", "l1i", "l1d",
-                                                        "xbar", "xbar_route", "l2_bank", "line_arb", "l2_ctrl", "clk_gate")]
+                                                        "xbar", "xbar_route", "l2_bank", "line_arb", "l2_ctrl", "clk_gate", "pmu",
+                                                        "iso", "poison", "dom_out")]
     common.run("soc_top", __file__, xlen, extra_sources=srcs,
                build_args=[f"-GNHARTS={nh}", "-GNDMA=1"] + [f"-G{k}={v}" for k, v in {**CONFIGS["sol2"], **SMALL}.items()],
                extra_env={"NHARTS": str(nh)})

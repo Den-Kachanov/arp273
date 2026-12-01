@@ -120,3 +120,58 @@ def test_clock_nets_from_the_netlist(tmp_path):
     assert ffs == 3 and clk_ffs == {1: 2, 5: 2}, clk_ffs
     assert load[3] == 4, "the ICG's enable is a load of its net (no port_directions in the black box)"
     assert transistors == 100 + energy.ICG_TRANSISTORS
+
+
+# ---------------------------------------------------------------------------- power states (plan 6)
+import power_states  # noqa: E402
+
+LIB = """library (tiny) {
+    leakage_power_unit : "1nW";
+    capacitive_load_unit(1.0000000000, "pf");
+    nom_voltage : 1.8000000000;
+    cell ("inv") {
+        cell_leakage_power : 2.0;
+        pin ("A") { direction : "input"; capacitance : 0.002; }
+        pin ("Y") { direction : "output"; function : "!A"; }
+    }
+    cell ("nand2") {
+        cell_leakage_power : 3.0;
+        pin ("A") { direction : "input"; capacitance : 0.003; }
+        pin ("B") { direction : "input"; capacitance : 0.001; }
+        pin ("Y") { direction : "output"; }
+    }
+}
+"""
+
+
+def test_liberty_leakage_and_caps():
+    """cell leakage and input pin capacitances from a liberty file; totals by cell count"""
+    cells, units, vdd = power_states.parse_liberty(LIB)
+    assert units == {"leak": "nW", "cap": "pf"} and vdd == 1.8
+    assert cells["inv"] == {"leak": 2.0, "caps": [0.002]}
+    assert cells["nand2"]["caps"] == [0.003, 0.001]
+    counts = {"inv": 10, "nand2": 5}
+    assert power_states.leakage(counts, cells) == 10 * 2.0 + 5 * 3.0
+    assert power_states.mean_input_cap(counts, cells) == pytest.approx((10 * 0.002 + 5 * 0.004) / 20)
+
+
+def test_leakage_by_state():
+    """RUN and CLOCK_GATED keep the whole leakage, RETENTION its fraction, OFF none; CLOCK_GATED adds the L1
+    clock (CLOCK_WEIGHT units per free clock pin per cycle); RUN adds the core"""
+    s = power_states.per_cycle(leak_units=1000.0, l1_clock_pins=50, core_run=20000.0)
+    assert s["RUN"] == 21000.0
+    assert s["CLOCK_GATED"] == 1000.0 + energy.CLOCK_WEIGHT * 50
+    assert s["RETENTION"] == power_states.RET_FRACTION * 1000.0
+    assert s["OFF"] == 0.0
+
+
+def test_entry_cost_and_break_even():
+    """an empty L1D costs only the wake's software; a full one its flush and refill too; the break-even is the
+    cost over the saving per cycle, infinite when there is no saving"""
+    empty = power_states.entry_cost(0, 0, tag_bits=50, extra_cycles=0, resume_cycles=10, core_run=100.0)
+    assert empty == 10 * 100.0
+    w = energy.SRAM_ACCESS_WEIGHT
+    full = power_states.entry_cost(2, 1, tag_bits=50, extra_cycles=30, resume_cycles=10, core_run=100.0, ways=4)
+    assert full == 2 * 4 * (512 + 50) * w + 1 * 512 * w + 2 * (2 * 512 + 50) * w + 30 * 100.0 + 10 * 100.0
+    assert power_states.break_even(1000.0, cg=30.0, state=10.0) == 50.0
+    assert power_states.break_even(1000.0, cg=10.0, state=10.0) == float("inf")

@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: CERN-OHL-S-2.0
+# SPDX-FileCopyrightText: 2026 Denys Kachanov
+"""Mutants of rtl/soc/pmu.sv for tb/unit/test_pmu.py (see scripts/mutate.py)"""
+
+RTL = "rtl/soc/pmu.sv"
+TEST = "tb/unit/test_pmu.py"
+
+MUTANTS = [
+    ("isolation released while waking (before the reset ends)",
+     "st_q[d] == S_ISO || st_q[d] == S_SLEEP || st_q[d] == S_WAKE;", "st_q[d] == S_ISO || st_q[d] == S_SLEEP;"),
+    ("deny ignored", "end else if (pwr_deny_i[d]) begin", "end else if (1'b0) begin"),
+    ("wake mask not applied", "wake = |(wake_i[3*d +: 3] & mask_q[d]);", "wake = |wake_i[3*d +: 3];"),
+    ("last-hart rule off", "if (sys_q || mask_q[d] != '0 || |(running & ~(NDOM'(1) << d))) begin",
+     "if (1'b1) begin"),
+    ("system suspend bit ignored", "if (sys_q || mask_q[d] != '0 || |(running & ~(NDOM'(1) << d))) begin",
+     "if (mask_q[d] != '0 || |(running & ~(NDOM'(1) << d))) begin"),
+    ("a pending stop counts as running", "running[d] = (st_q[d] == S_RUN && target_q[d] == 2'd0)",
+     "running[d] = (st_q[d] == S_RUN)"),
+    ("RETENTION counted as OFF", "soc_pkg::PWR_RETENTION:   cyc_ret_q[d] <= cyc_ret_q[d] + 64'd1;",
+     "soc_pkg::PWR_RETENTION:   cyc_off_q[d] <= cyc_off_q[d] + 64'd1;"),
+    ("CLOCK_GATED counted as RUN", "soc_pkg::PWR_CLOCK_GATED: cyc_cg_q[d]  <= cyc_cg_q[d] + 64'd1;",
+     "soc_pkg::PWR_CLOCK_GATED: cyc_run_q[d] <= cyc_run_q[d] + 64'd1;"),
+    ("online skipped", "if (wcnt_q[d] == 2'd0) st_q[d] <= S_ONLINE;", "if (wcnt_q[d] == 2'd0) st_q[d] <= S_RUN;"),
+    ("OFF wake resets for one cycle only", "wcnt_q[d]  <= off_q[d] ? 2'd1 : 2'd0;", "wcnt_q[d]  <= 2'd0;"),
+    ("core reset released during ONLINE",
+     "assign core_rst_no[d]  = !(off_q[d] && (st_q[d] == S_SLEEP || st_q[d] == S_WAKE || st_q[d] == S_ONLINE));",
+     "assign core_rst_no[d]  = !(off_q[d] && (st_q[d] == S_SLEEP || st_q[d] == S_WAKE));"),
+    ("core clock runs while waking from RETENTION", "(off_q[d] && (st_q[d] == S_WAKE || st_q[d] == S_ONLINE));",
+     "(st_q[d] == S_WAKE || st_q[d] == S_ONLINE);"),
+    ("RETENTION resets the domain", "assign rst_no[d]       = !(off_q[d] && (st_q[d] == S_SLEEP || st_q[d] == S_WAKE));",
+     "assign rst_no[d]       = !(st_q[d] == S_SLEEP || st_q[d] == S_WAKE);"),
+    ("entry without the hart sleeping", "S_RUN: if (target_q[d] != 2'd0 && sleep_i[d]) begin",
+     "S_RUN: if (target_q[d] != 2'd0) begin"),
+    ("a wake during ENTER is lost",
+     "else if (st_q[d] == S_ENTER || st_q[d] == S_ISO || st_q[d] == S_SLEEP) wpend_q[d] <= 1'b1;",
+     "else if (st_q[d] == S_ISO || st_q[d] == S_SLEEP) wpend_q[d] <= 1'b1;"),
+    ("warm never set", "warm_q[d]  <= off_q[d];", "warm_q[d]  <= 1'b0;"),
+    ("entry latency one too many", "lent_q[d]    <= elat_q[d];", "lent_q[d]    <= elat_q[d] + 64'd1;"),
+    ("clock stopped in ISO", "assign clk_en_o[d]     = st_q[d] != S_SLEEP;",
+     "assign clk_en_o[d]     = st_q[d] != S_SLEEP && st_q[d] != S_ISO;"),
+    ("wake mask bits shifted", "if (mine && rword == 4'd2) mask_q[d]   <= {wr64[11], wr64[7], wr64[3]};",
+     "if (mine && rword == 4'd2) mask_q[d]   <= {wr64[11], wr64[7], wr64[1]};"),
+    ("a deep target accepted for a sleeping domain",
+     "(wr64[1:0] == soc_pkg::PWR_RETENTION || wr64[1:0] == soc_pkg::PWR_OFF) &&\n\t\t\t\t\t             st_q[d] == S_RUN) begin",
+     "(wr64[1:0] == soc_pkg::PWR_RETENTION || wr64[1:0] == soc_pkg::PWR_OFF)) begin"),
+    ("a write to the high half sets the target (XLEN = 32)", "wlow  = !req_addr_i[2] && |req_wstrb_i;",
+     "wlow  = |req_wstrb_i;"),
+    ("START_OFF ignored", "st_q[d]      <= START_OFF[d] ? S_SLEEP : S_RUN;", "st_q[d]      <= S_RUN;"),
+    ("waking bit never set", "4'd1:  reg64 = 64'({st_q[d] == S_WAKE || st_q[d] == S_ONLINE, warm_q[d], deny_q[d],",
+     "4'd1:  reg64 = 64'({1'b0, warm_q[d], deny_q[d],"),
+]

@@ -222,8 +222,28 @@ async def test_streaming_cost_to_the_cpus(dut):
     await t.check_directory()
 
 
+@cocotb.test()
+async def test_lr_sc_after_an_idle_bank(dut):
+    """An I/O agent's LR in bank 0 ends its reservation in the other banks (bank 0 raises resv_drop for one
+    cycle); bank 0 then goes idle and its clock stops (plan 6). A later LR and SC of the agent in bank 1 must
+    succeed: the drop must not stay raised while bank 0 sleeps"""
+    if int(os.environ["NB"]) < 2:
+        return
+    t = Tester(dut, na_of(), 0.0)
+    await t.reset()
+    n = t.nb
+    a, b = LINE0, LINE0 + 1                          # banks 0 and 1
+    for _ in range(3):
+        await t.io_access(0, io_agent.atomic("lr", a, 0, n))
+        await delay(dut, 30)
+        await t.io_access(0, io_agent.atomic("lr", b, 0, n))
+        r = await t.io_access(0, io_agent.atomic("sc", b, 0, n, 0x55))
+        assert coh.word(r, 0, n) == 0, f"the SC after an LR in an idle bank failed: {coh.word(r, 0, n):#x}"
+    await t.check_directory()
+
+
 # (xlen, L1Ds, banks, I/O agents)
-CONFIGS = [(64, 2, 1, 1), (32, 3, 2, 2)]
+CONFIGS = [(64, 2, 1, 1), (32, 3, 2, 2), (64, 2, 2, 1)]
 
 
 @pytest.mark.parametrize("xlen,na,nb,nd", CONFIGS)

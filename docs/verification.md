@@ -23,7 +23,7 @@ Four independent views of the same design. A bug has to get past all of them:
 
 | Method | What it shows | Command | CI |
 |---|---|---|---|
-| Unit tests, 32 files, 134 builds (pytest items, each running several cocotb tests), XLEN = 64 and 32; the multiplier for `MUL_BITS` 1, 4, 8; the core as Sol 1 and Sol 2 | Each module meets its interface description | `make unit` | yes |
+| Unit tests, 35 files, 149 builds (pytest items, each running several cocotb tests), XLEN = 64 and 32; the multiplier for `MUL_BITS` 1, 4, 8; the core as Sol 1 and Sol 2 | Each module meets its interface description | `make unit` | yes |
 | Pipeline hazard tests (`test_pipeline.py`) | Forwarding, load-use, branches, flushes, M unit in the pipeline, branch prediction (exact flush counts, targets that change in the low or only in the upper bits, returns to several sites); exact cycle counts on a BRAM, identical traces on three randomly stalling memories | `make unit T=pipeline` | yes |
 | CSR and exception tests (`test_csr.py`) | Every exception cause with `mepc` and `mtval`, CSR read-modify-write, `mstatus` through trap and MRET, FENCE.I, abort of the divider; a stale BTB entry after FENCE.I, an exception on the predicted path, a branch dropped by FENCE.I | `make unit T=csr` | yes |
 | Spike comparison, C programs (`sw/*.c`, 5 programs; `sw/a/*.c`, programs with atomics, pipelined core only) | Both cores retire exactly what Spike retires | `make regress`, `make regress CORE=pipe` | yes |
@@ -36,6 +36,7 @@ Four independent views of the same design. A bug has to get past all of them:
 | Random coherence tester (`test_coherence.py`, `tb/rtl/coh_tb.sv`) | 2, 3 and 4 L1Ds, 0, 1 or 2 I/O-coherent agents (`ReadOnce`, `WriteOnce`, `Atomic`, with and without allocation), the crossbar and 1, 2 or 4 L2 banks under random loads, stores of every size, AMOs and LR/SC on 4 hot and 32 cold lines: every request checked against a shadow memory in the cycle it takes effect, every response against what its request saw, SWMR every cycle, the directory against the L1Ds at the end, a watchdog; directed races (PutM crossing a Recall, false sharing next to an LR/SC lock, reservations; in `test_io_port.py` the I/O agents against the L1Ds, and the I/O port's throughput with a bound on the worst latency) | `make unit T=coherence`, `make unit T=io_port` (`COH_SEEDS=1-20 COH_OPS=20000` for the long run) | yes |
 | Litmus tests (`sw/litmus`) | No forbidden outcome of MP, SB, LB, IRIW, CoRR and MP over an interrupt in 1000 rounds; values seen across a barrier | `make litmus NHARTS=2\|4` | no |
 | Programs with interrupts (`sw/irq/*.c`) | Timer and software interrupts and WFI in C; self-checking, because where an interrupt lands depends on the clock | `make irq` | no (to be added) |
+| Power domains (`test_iso.py`, `test_pmu.py`, `test_pmu_soc.py`, `test_coherence.py`, `sw/pm`) | Every transition of the power controller and its races with wakes and target writes; the L1D leaves the directory and rejoins under random traffic (aborted flushes too) with no snoop to an offline agent; RETENTION keeps the registers and stops both clocks; OFF resets and resumes at `resume_addr`; an interrupt during the flush makes the domain deny; a missing isolation cell is caught by poison; SBI HSM calls, warm boot and the idle policy in C; an idle L2 bank's clock stops | `make unit T=pmu`, `make unit T=pmu_soc`, `make pm NHARTS=2\|4` (`PARAMS=START_OFF=...`) | unit tests yes, `make pm` no |
 | Clock gating (`test_clk_gate.py`, `test_soc_cached.py`, `test_energy_model.py`) | The gate cell passes and stops the clock and cuts no pulse when its enable changes in the high phase; a core whose clock stopped in WFI wakes on an enabled line (also a one-cycle pulse), not on a disabled one, and not before its fetch has arrived; the energy model counts the clock per gated net | `make unit T=clk_gate`, `make unit T=soc_cached` | yes |
 | Release build check | The release build (`DEBUG = 0`) behaves like the debug build: same exit code, cycles and retired instructions | `make release-check` | yes |
 | Mutation testing | The tests fail when the RTL is changed in a plausible wrong way | `make mutate M=<module>` | no (minutes per module): run after changing a module |
@@ -86,7 +87,9 @@ coherence tester and two harts, `perf_counters` and the new `csr` mutants with t
 (ADR 024); `l2_bank`, `soc_top`, `line_arb` and `l2_ctrl` on 2026-12-01 with the banks and the I/O port
 (plan 4.3, ADR 027); on 2026-12-01 again with clock gating (plan 5, ADR 028): `clk_gate` and `perf_counters` in
 full, the new and changed mutants of `soc_top`, `core_pipe` and `csr` (`--only`; the `sleep_o` mutants of
-`core_pipe` are killed by `test_soc_cached.py`, now in its list):
+`core_pipe` are killed by `test_soc_cached.py`, now in its list); on 2026-12-01 with the power controller (plan 6,
+ADR 029): `iso`, `poison`, `pmu`, `dom_out` and the power mutants of `soc_top` (`soc_top_pm`) in full, the new ones
+of `l1d` and `l2_bank` (`--only`):
 
 | Module | Mutants | Killed | Equivalent |
 |---|---|---|---|
@@ -95,34 +98,42 @@ full, the new and changed mutants of `soc_top`, `core_pipe` and `csr` (`--only`;
 | `bpred` | 17 | 17 | 0 |
 | `branch_unit` | 8 | 8 | 0 |
 | `clk_gate` | 4 | 4 | 0 |
+| `dom_out` | 3 | 3 | 0 |
 | `clint` | 15 | 15 | 0 |
 | `core` (reference) | 24 | 24 | 0 |
 | `core_pipe` | 89 | 88 | 1 |
 | `csr` | 31 | 30 | 1 |
 | `decoder` | 28 | 27 | 1 |
 | `imm_gen` | 14 | 14 | 0 |
-| `l1d` | 38 | 38 | 0 |
+| `iso` | 3 | 3 | 0 |
+| `l1d` | 48 | 48 | 0 |
 | `l1i` | 8 | 7 | 1 |
-| `l2_bank` | 31 | 31 | 0 |
+| `l2_bank` | 34 | 33 | 1 |
 | `l2_ctrl` | 8 | 8 | 0 |
 | `line_arb` | 7 | 7 | 0 |
 | `lsu` | 11 | 11 | 0 |
 | `muldiv` | 43 | 43 | 0 |
 | `perf_counters` | 13 | 13 | 0 |
+| `pmu` | 23 | 23 | 0 |
+| `poison` | 3 | 3 | 0 |
 | `regfile` | 12 | 11 | 1 |
 | `rr_arbiter` | 10 | 9 | 1 |
 | `soc_flat` | 7 | 7 | 0 |
 | `soc_top` | 11 | 11 | 0 |
+| `soc_top_pm` (power domains of `soc_top`) | 11 | 11 | 0 |
 | `sram` | 6 | 6 | 0 |
 | `xbar` | 4 | 4 | 0 |
 | `xbar_route` | 6 | 6 | 0 |
-| **Total** | **488** | **482** | **6** |
+| **Total** | **544** | **537** | **7** |
 
 No mutant survives. Mutants that survived when they were first written were never accepted as they were.
 Each one either led to a new test (for example a store sent right after MRET, two writes to one register
 in the pipeline, a JALR whose target changes only in the low bits) or showed redundant logic that was then
 removed (the load-use check in ID, a flush term in the EX handshake, two sign-extension gates in the
-multiplier, a trap term in the predictor update). The ADRs record each case.
+multiplier, a trap term in the predictor update; in plan 6 four terms of `l2_bank.idle_o`, each state belonging to a valid transaction, now a check in the RTL). In plan 6 the
+survivors led to: a check that the L1s are reset by OFF (their counters start from 0), a check that `Offline`
+and `Online` reach every bank, and `test_io_port.py::test_lr_sc_after_an_idle_bank` (a reservation drop must
+not stay raised while its bank's clock is stopped). The ADRs record each case.
 
 Other checks that the checks work:
 - **A deliberate bug in the ALU** (XOR computed as OR) fails `rv64ui-p-xor` and `xori`: the compliance

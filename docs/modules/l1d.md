@@ -22,7 +22,9 @@ store hit writes its word in the cycle it answers, or, if that cycle takes a loa
 | miss, upgrade, far AMO | until the grant (and `PutAck` of a victim) | the cycle after |
 
 A load hit to the buffered word takes the buffered bytes. The buffer is full only across back-to-back load hits
-(`M_LOOK`); a miss or an atomic that needs the data of a set with a buffered word, and a store miss with a valid
+(`M_LOOK`): an uncached access next to a store hit reads no sram, so that store is written at once (before plan
+6 an uncached load counted as a load here and left the word buffered in `M_IO`, where a snoop could read the line
+without it; found by the coherence tester, `test_soc_cached.py::test_store_hit_then_uncached_load`); a miss or an atomic that needs the data of a set with a buffered word, and a store miss with a valid
 victim, read the set again first (`M_REREAD`, one cycle).
 
 A store to a line in `S` sends `GetM` (an upgrade). A miss chooses a victim (an invalid way, else the
@@ -69,16 +71,41 @@ An atomic (AMO, LR, SC) to a non-cacheable address is a plain access on the `io`
 operand, an SC "succeeds" if the device answers 0): `soc_flat` ran them through `amo_unit`. Atomics are for RAM;
 with the PMA of step 7 they will raise an access fault.
 
+## Leaving the directory
+
+Plan 6 ([ADR 029](../adr/029-power-controller.md)): before its hart goes to RETENTION or OFF the L1D gives up every
+line and leaves the directory, so that no snoop ever needs it while it sleeps.
+
+| State | What happens |
+|---|---|
+| `M_IDLE` | `flush_req_i` (held by the power domain while the core sleeps in WFI) is taken before any core request; the core port closes; the reservation and an LR hold end |
+| `M_FSCAN` | a set with no valid way: one cycle (the state bits are flip-flops), next set; otherwise its tags and data are read; after the last set: `M_FOFF` |
+| `M_FREAD` | the set's first valid way leaves through the write-back buffer: `PutM` with its data (`M`) or `PutS` (`S`) |
+| `M_FWAIT` | until the `PutAck`; snoops are answered meanwhile (a snoop to the line in the buffer from the buffer, as for an eviction); then `M_FSCAN` again on the same set |
+| `M_FOFF` | `Offline` to every bank, one at a time (the line field names the bank), each acknowledged |
+| `M_DOWN` | empty and out of the directory: `flush_done_o`; the core port stays closed |
+| `M_FON` | on `online_req_i` (also taken in `M_IDLE`, after the reset of a power-off): `Online` to every bank; `online_done_o` with the last ack; then `M_IDLE` |
+
+`flush_abort_i` (an interrupt came) is taken between lines: before `Offline` the walk stops and
+`flush_aborted_o` is raised (the lines already given up stay gone); once `Offline` went out, the L1D sends
+`Online` after it and then raises `flush_aborted_o`, so a denied power-down always leaves it in the directory.
+With 16 KiB and 4 ways a full dirty L1D (256 lines) takes 1 606 cycles to leave, one with a few lines about 140
+([ADR 029](../adr/029-power-controller.md)). In simulation it is an error if a grant arrives that the L1D does
+not wait for, or if any line is valid in `M_DOWN`.
+
 ## Ports and parameters
 
 Core side: `core_req_*`, `core_rsp_*` (the data port). Coherence: `req_*`, `snp_*`, `rsp_*`, `gnt_*`. Uncached:
 `io_req_*`, `io_rsp_*`. Counters: `perf_o` (`soc_pkg::l1_perf_t`: accesses, hits, misses, writebacks, snoops).
+Power (plan 6): `flush_req_i`, `flush_abort_i`, `flush_done_o`, `flush_aborted_o`, `online_req_i`,
+`online_done_o`.
 
 | Parameter | Default | Meaning |
 |---|---|---|
 | `AGENT_ID` | 0 | its id on the channels (hart h: 2h) |
 | `BYTES`, `WAYS` | 16 KiB, 4 | `BYTES / WAYS` ≤ 4 KiB (`$error` otherwise): a future VIPT L1 with 4 KiB pages needs no redesign |
 | `LR_HOLD` | 64 | cycles an LR holds its line against snoops (ADR 026) |
+| `NBANKS` | 1 | the L2 banks: `Offline` and `Online` go to each |
 
 ## Testing
 
@@ -94,6 +121,9 @@ buffered line, random loads and stores against a byte model. Several real L1Ds a
 random coherence tester `tb/unit/test_coherence.py` ([l2_bank](l2_bank.md#testing)). Mutation check:
 `scripts/mutants/l1d.py`, 38 mutants against `test_l1d.py` and `test_coherence.py`, all caught (2026-11-30). A
 mutant that let a snoop to a far AMO's line wait survived: that snoop can only meet the write-back buffer,
-which is answered on its own path, so the term was removed from the RTL. `test_snoop_to_a_far_amos_line_is_answered`
+which is answered on its own path, so the term was removed from the RTL. Leaving the directory (plan 6): the
+random coherence tester sends agents out and back at random (a quarter of the flushes aborted, early, late or
+during the `Offline` messages), plus `test_agent_offline_then_write`, `test_flush_writes_back_every_dirty_line`,
+`test_flush_with_snoops_in_flight`, `test_flush_abort_between_lines` and `test_offline_clears_reservation`. `test_snoop_to_a_far_amos_line_is_answered`
 (plan 4.3) holds that case: an `Inv` ordered before the AMO's `PutS` is answered from the buffer while the
 AMO waits.

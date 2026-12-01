@@ -86,4 +86,18 @@ MUTANTS = [
      "\t\t\t\t\t\t\tresv_l_q[ai(src)] <= t_line_q[ue];\n\t\t\t\t\t\t\tresv_drop_q[ai(src)] <= 1'b1;",
      "\t\t\t\t\t\t\tresv_l_q[ai(src)] <= t_line_q[ue];"),
     ("the other banks' kill ignored", "resv_v_q    <= resv_v_q & ~resv_kill_i;", "resv_v_q    <= resv_v_q;"),
+    # plan 6: the idle bank's clock stops
+    # (the other terms idle_o once had were redundant: each state belongs to a valid entry, a check in the RTL)
+    ("idle while a grant waits", "assign idle_o          = t_valid_q == '0 && !gnt_valid_q;",
+     "assign idle_o          = t_valid_q == '0;"),
+    ("idle with transactions in flight", "assign idle_o          = t_valid_q == '0 && !gnt_valid_q;",
+     "assign idle_o          = !gnt_valid_q;"),
+    ("Offline keeps the reservation", "resv_v_q[ai(src)] <= 1'b0;\n\t\t\t\t\t\t\t\tresv_drop_q[ai(src)] <= 1'b1;\n\t\t\t\t\t\t\t\toff_q[ai(src)] <= 1'b1;",
+     "resv_drop_q[ai(src)] <= 1'b1;\n\t\t\t\t\t\t\t\toff_q[ai(src)] <= 1'b1;"),
 ]
+
+EQUIVALENT = {
+    "Offline keeps the reservation": "the home keeps reservations only for agents without a cache (the I/O ports: "
+    "an L1D runs LR/SC itself, ADR 026), and those never go offline; the L1D drops its own reservation when it "
+    "flushes (killed in the l1d list). Needed once a GPU core with a power domain uses LR/SC in the home",
+}

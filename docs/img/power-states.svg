@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 560" width="980" height="560" font-family="Helvetica, Arial, sans-serif" font-size="13">
+  <!-- SPDX-License-Identifier: CERN-OHL-S-2.0 -->
+  <!-- SPDX-FileCopyrightText: 2026 Denys Kachanov -->
+  <title>Power states of a CPU domain (plan 6)</title>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#333"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="980" height="560" fill="#ffffff"/>
+  <text x="20" y="30" font-size="17" font-weight="bold" fill="#111">Power states of a CPU domain (core + L1I + L1D): the pmu's sequence</text>
+  <text x="20" y="50" fill="#555">CLOCK_GATED is the hart's own WFI gate (ADR 028); RETENTION and OFF are asked for by software (target) and run by the pmu</text>
+
+  <!-- RUN / CLOCK_GATED -->
+  <rect x="40" y="90" width="200" height="120" rx="10" fill="#e8f3e8" stroke="#2e7d32" stroke-width="2"/>
+  <text x="140" y="118" text-anchor="middle" font-weight="bold" fill="#1b5e20">RUN</text>
+  <text x="140" y="138" text-anchor="middle" fill="#333">all clocks, no isolation</text>
+  <line x1="60" y1="148" x2="220" y2="148" stroke="#9c9" stroke-dasharray="4 3"/>
+  <text x="140" y="168" text-anchor="middle" fill="#333">CLOCK_GATED: core in WFI,</text>
+  <text x="140" y="188" text-anchor="middle" fill="#555" font-size="11">core clock off, L1s answer snoops</text>
+
+  <!-- ENTER -->
+  <rect x="320" y="90" width="200" height="90" rx="10" fill="#fff6e0" stroke="#e0a000" stroke-width="2"/>
+  <text x="420" y="118" text-anchor="middle" font-weight="bold" fill="#8a5a00">ENTER</text>
+  <text x="420" y="138" text-anchor="middle" fill="#333">pwr_req: L1D flushes every line</text>
+  <text x="420" y="156" text-anchor="middle" fill="#333">(PutM / PutS), Offline to every bank,</text>
+  <text x="420" y="174" text-anchor="middle" fill="#333">L1I invalidated at accept</text>
+
+  <!-- ISO -->
+  <rect x="600" y="90" width="150" height="90" rx="10" fill="#f3e5f5" stroke="#7b1fa2" stroke-width="2"/>
+  <text x="675" y="118" text-anchor="middle" font-weight="bold" fill="#4a148c">ISO</text>
+  <text x="675" y="138" text-anchor="middle" fill="#333">isolation on,</text>
+  <text x="675" y="156" text-anchor="middle" fill="#333">clocks still on</text>
+  <text x="675" y="174" text-anchor="middle" fill="#555" font-size="11">(1 cycle)</text>
+
+  <!-- SLEEP -->
+  <rect x="790" y="220" width="170" height="130" rx="10" fill="#e3f2fd" stroke="#1565c0" stroke-width="2"/>
+  <text x="875" y="248" text-anchor="middle" font-weight="bold" fill="#0d47a1">SLEEP</text>
+  <text x="875" y="270" text-anchor="middle" fill="#333">clocks off, isolated</text>
+  <text x="875" y="292" text-anchor="middle" fill="#0d47a1" font-weight="bold">RETENTION</text>
+  <text x="875" y="308" text-anchor="middle" fill="#333">registers kept</text>
+  <text x="875" y="328" text-anchor="middle" fill="#0d47a1" font-weight="bold">OFF</text>
+  <text x="875" y="344" text-anchor="middle" fill="#333">held in reset</text>
+
+  <!-- WAKE -->
+  <rect x="600" y="400" width="150" height="100" rx="10" fill="#f3e5f5" stroke="#7b1fa2" stroke-width="2"/>
+  <text x="675" y="428" text-anchor="middle" font-weight="bold" fill="#4a148c">WAKE</text>
+  <text x="675" y="448" text-anchor="middle" fill="#333">clocks on, isolated</text>
+  <text x="675" y="466" text-anchor="middle" fill="#333">OFF: reset 2 cycles</text>
+  <text x="675" y="484" text-anchor="middle" fill="#333">RETENTION: 1 cycle</text>
+
+  <!-- ONLINE -->
+  <rect x="320" y="400" width="200" height="100" rx="10" fill="#fff6e0" stroke="#e0a000" stroke-width="2"/>
+  <text x="420" y="428" text-anchor="middle" font-weight="bold" fill="#8a5a00">ONLINE</text>
+  <text x="420" y="448" text-anchor="middle" fill="#333">isolation off, Online to every bank</text>
+  <text x="420" y="466" text-anchor="middle" fill="#333">core stopped (RETENTION)</text>
+  <text x="420" y="484" text-anchor="middle" fill="#333">or in reset (OFF)</text>
+
+  <!-- arrows -->
+  <line x1="240" y1="120" x2="318" y2="120" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
+  <text x="279" y="80" text-anchor="middle" fill="#111" font-size="12">target = 2 / 3</text>
+  <text x="279" y="95" text-anchor="middle" fill="#111" font-size="12">and WFI</text>
+
+  <path d="M 420 182 C 400 250, 260 250, 200 212" fill="none" stroke="#c62828" stroke-width="1.6" marker-end="url(#a)"/>
+  <text x="290" y="252" text-anchor="middle" fill="#c62828" font-size="12">deny: an interrupt enabled in mie came</text>
+  <text x="290" y="268" text-anchor="middle" fill="#c62828" font-size="12">(after Offline: the L1D sends Online first)</text>
+
+  <line x1="520" y1="135" x2="598" y2="135" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
+  <text x="559" y="125" text-anchor="middle" fill="#111" font-size="12">accept</text>
+
+  <path d="M 750 150 C 820 160, 860 180, 870 218" fill="none" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
+
+  <path d="M 875 352 C 870 420, 800 450, 752 450" fill="none" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
+  <text x="836" y="372" text-anchor="end" fill="#111" font-size="12">a line of wake_mask,</text>
+  <text x="836" y="388" text-anchor="end" fill="#111" font-size="12">or target = 0 (hart_start)</text>
+
+  <line x1="600" y1="450" x2="522" y2="450" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
+
+  <path d="M 320 450 C 200 450, 120 330, 120 214" fill="none" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
+  <text x="180" y="372" text-anchor="start" fill="#111" font-size="12">online_done</text>
+  <text x="180" y="388" text-anchor="start" fill="#555" font-size="11">OFF: warm boot at resume_addr</text>
+</svg>

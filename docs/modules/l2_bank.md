@@ -30,7 +30,7 @@ requests behind it (head of line: a cost in time, counted, not in correctness).
 | `WriteOnce` | `M`: `Recall`; `S`: `Inv` to all | merged by `strb`; line `I` in every L1; `WRITE_ACK` |
 | `Atomic` (AMO) | as `WriteOnce`, the requester's own copy too | read-modify-write in the sram (ops of the A extension, `.W` and `.D`); `ATOMIC_RESP` with the old line |
 | `Atomic` LR / SC | LR as `ReadOnce`; a successful SC as `WriteOnce` | LR sets the reservation; SC answers 0 (stored) or 1 at the byte of `offset` |
-| `Offline` / `Online` | — | the agent's reservation is dropped / nothing; `OFFLINE_ACK` / `ONLINE_ACK` |
+| `Offline` / `Online` | — | the agent's reservation is dropped and the agent marked offline / marked online again; `OFFLINE_ACK` / `ONLINE_ACK` |
 
 Reservations (LR/SC): one per agent, a whole line. A `GetM`, `WriteOnce`, successful SC or atomic to the line
 clears the other agents' reservations; the agent's own accesses never clear its own (as in Spike), its SC and
@@ -46,6 +46,18 @@ reservation of every agent whose kill bit is set, and fails an SC of that agent 
 line of bank 1 ends the reservation an earlier LR made in bank 0, as with one bank. Two banks acting for one
 agent in the same cycle act at once (an SC in bank 0 and an LR in bank 1 of the same cycle: the SC sees the
 old reservation).
+
+**Offline agents** (plan 6): an L1D sends `Offline` only after it has given up every line (`PutM`/`PutS`, each
+acknowledged), so it is in no sharer vector and owns nothing. In simulation it is an error if an offline agent is
+snooped, sends anything but `Online`, or still appears in the directory when its `Offline` is acknowledged.
+
+**Idle** (plan 6): `idle_o` is set when no transaction is in flight and no grant waits. Everything else the bank
+can have in progress (a snoop to send, a memory request or answer, a fill, the controller's second cycle, a
+reservation drop) belongs to a valid transaction or comes with a grant; a simulation check holds this. An edge
+without a request, a response, a memory answer or a reservation kill then changes no register, so `soc_top`
+stops the bank's clock (`GATE_L2`). The mutants of the four terms `idle_o` once had survived, which showed them
+redundant; `test_io_port.py::test_lr_sc_after_an_idle_bank` checks that a reservation drop never outlives the
+clock.
 
 **Who sends atomics.** Since [ADR 026](../adr/026-atomics-in-the-l1d.md) an L1D runs LR/SC and the AMOs on
 lines it holds in `M` itself; it sends `Atomic` only for an AMO to a line it does not hold in `M` (a far atomic,
@@ -90,6 +102,7 @@ the sram in that cycle, and the controller waits for the sram then. Memory: one 
 | `way_mask_i` | in | agent a's ways in `[a*WAYS +: WAYS]` |
 | `resv_drop_o`, `resv_kill_i` | out/in | one reservation per agent across the banks (above) |
 | `perf_o` | out | `soc_pkg::l2_perf_t`: hits, misses, upgrades, recalls, invs, back_invs, atomics, mem_reads, mem_writes |
+| `idle_o` | out | nothing in flight or to send (the clock may stop) |
 
 | Parameter | Default | Meaning |
 |---|---|---|

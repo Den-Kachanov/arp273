@@ -31,6 +31,19 @@
 // without it answers 1 at once and sends nothing.
 // Addresses below 0x8000_0000 (soc_pkg::cacheable) go to the io port, in order, as plain accesses.
 //
+// Leaving the directory (plan 6, ADR 023): a flush request (flush_req_i, held by the power domain while the
+// core sleeps in WFI) is taken in M_IDLE and closes the core port. The engine walks the sets: a set with no
+// valid way costs a cycle (the state bits are flip-flops); otherwise the set is read, and in the next cycle
+// (M_FREAD) its first valid way leaves through the write-back buffer as PutM (with data) or PutS; the engine waits
+// for the PutAck (M_FWAIT, snoops are answered meanwhile, from the buffer as for an eviction) before it reads
+// the set again. The reservation and an LR hold end at the start. Then Offline goes to every bank, one at a
+// time (M_FOFF, the line field names the bank); with every ack the L1D is empty and out of the directory
+// (M_DOWN, flush_done_o) until online_req_i: Online to every bank (M_FON), online_done_o with the last ack,
+// and the core port opens again. online_req_i is also taken in M_IDLE (after the reset of a power-off).
+// flush_abort_i (an interrupt came) is taken between lines: before Offline the walk stops (flush_aborted_o,
+// M_IDLE, the lines already gone stay gone); once Offline went out the L1D sends Online after it and then
+// reports flush_aborted_o, so a denied power-down always leaves the L1D in the directory.
+//
 // Snoops are answered in every state. A snoop to the line in the write-back buffer is answered from it;
 // any other snoop reads the tag and data srams when the core side does not use them. Two exceptions: a snoop
 // to the line of the L1's own pending request waits until the grant arrives (the home snoops an agent for a
@@ -41,10 +54,19 @@ module l1d #(
 	parameter int AGENT_ID = 0,
 	parameter int BYTES    = 16384,
 	parameter int WAYS     = 4,
-	parameter int LR_HOLD  = 64                                     // cycles an LR holds its line (ADR 026)
+	parameter int LR_HOLD  = 64,                                    // cycles an LR holds its line (ADR 026)
+	parameter int NBANKS   = 1                                      // the L2 banks: Offline and Online go to each
 ) (
 	input  logic                             clk_i,
 	input  logic                             rst_ni,
+
+	// the power domain (plan 6): leave the directory and come back
+	input  logic                             flush_req_i,
+	input  logic                             flush_abort_i,
+	output logic                             flush_done_o,
+	output logic                             flush_aborted_o,
+	input  logic                             online_req_i,
+	output logic                             online_done_o,
 
 	input  logic                             core_req_valid_i,
 	output logic                             core_req_ready_o,
@@ -100,10 +122,14 @@ module l1d #(
 		if (BYTES / WAYS > 4096) $error("l1d: BYTES / WAYS = %0d > 4096: a future VIPT L1 needs <= 4 KiB per way", BYTES / WAYS);
 		if (SETS < 2 || (1 << SET_W) != SETS) $error("l1d: BYTES / (64 * WAYS) = %0d must be a power of two >= 2", SETS);
 		if (WAYS < 2 || (1 << WAY_W) != WAYS) $error("l1d: WAYS (%0d) must be a power of two >= 2", WAYS);
+		if (NBANKS < 1 || NBANKS > (1 << soc_pkg::BANK_W)) $error("l1d: NBANKS (%0d) must be 1..%0d", NBANKS, 1 << soc_pkg::BANK_W);
 	end
 
 	typedef enum logic [1:0] { L_I, L_S, L_M } lstate_e;
-	typedef enum logic [2:0] { M_IDLE, M_LOOK, M_WAIT, M_IO, M_IOW, M_REREAD, M_AMOW } main_e;
+	typedef enum logic [3:0] {
+		M_IDLE, M_LOOK, M_WAIT, M_IO, M_IOW, M_REREAD, M_AMOW,
+		M_FSCAN, M_FREAD, M_FWAIT, M_FOFF, M_DOWN, M_FON                  // the flush engine and Online
+	} main_e;
 	typedef enum logic       { SN_IDLE, SN_LOOK } snoop_e;
 
 	// ---------------------------------------------------------------- state bits and replacement
@@ -186,6 +212,30 @@ module l1d #(
 		for (int b = NB - 1; b >= 0; b--)
 			if (q_wstrb[b]) q_lane = WB'(b);
 	end
+
+	// ---------------------------------------------------------------- the flush engine (plan 6)
+	localparam int BK_W = (NBANKS > 1) ? $clog2(NBANKS) : 1;
+	logic [SET_W-1:0]  fl_set_q;                                    // the set being flushed
+	logic [BK_W-1:0]   fl_bank_q;                                   // the bank of the next Offline / Online
+	logic              fl_sent_q;                                   // its request went out, the ack is awaited
+	logic              fl_abort_q;                                  // an abort came during the flush
+	logic              fl_any;                                      // the set has a valid way
+	logic [WAY_W-1:0]  fl_way;                                      // its first valid way
+	logic              fl_last_set, fl_last_bank, fl_ack, fl_abort;
+	always_comb begin
+		fl_any = 1'b0;
+		fl_way = '0;
+		for (int w = WAYS - 1; w >= 0; w--)
+			if (st_q[{fl_set_q, WAY_W'(w)}] != L_I) begin fl_any = 1'b1; fl_way = WAY_W'(w); end
+	end
+	assign fl_last_set  = fl_set_q == SET_W'(SETS - 1);
+	assign fl_last_bank = int'(fl_bank_q) == NBANKS - 1;
+	assign fl_abort     = fl_abort_q || flush_abort_i;
+	assign fl_ack       = gnt_valid_i && ((m_q == M_FOFF && gnt_i.op == soc_pkg::GNT_OFFLINE_ACK) ||
+	                                      (m_q == M_FON  && gnt_i.op == soc_pkg::GNT_ONLINE_ACK));
+	assign flush_done_o    = m_q == M_DOWN;
+	assign online_done_o   = m_q == M_FON && fl_ack && fl_last_bank && !fl_abort_q;
+	assign flush_aborted_o = (m_q == M_FSCAN && fl_abort) || (m_q == M_FON && fl_ack && fl_last_bank && fl_abort_q);
 
 	// lookup in M_LOOK: the srams were read with q_set in the cycle the request was taken
 	logic [WAYS-1:0]  hitv;
@@ -328,7 +378,8 @@ module l1d #(
 	                  (st_q[{q_set, pend_way_q}] == L_I || snp_i.op != soc_pkg::SNP_INV);
 	assign s_answer_wb = (sn_q == SN_IDLE) && snp_valid_i && rsp_free && s_wb;
 	assign s_start  = (sn_q == SN_IDLE) && snp_valid_i && rsp_free && !s_wb && !s_defer && !s_hold &&
-	                  m_q != M_LOOK && m_q != M_REREAD && m_q != M_AMOW && !gnt_valid_i;
+	                  m_q != M_LOOK && m_q != M_REREAD && m_q != M_AMOW && m_q != M_FREAD &&
+	                  !(m_q == M_FSCAN && fl_any) && !gnt_valid_i;
 	always_comb begin
 		s_hit = 1'b0;
 		s_hw  = '0;
@@ -350,9 +401,15 @@ module l1d #(
 	// ---------------------------------------------------------------- core side
 	logic accept, wait_done;
 	// a snoop goes first, unless it waits for the hold of an LR (the SC must get through)
-	assign core_req_ready_o = !(snp_valid_i && !s_hold) && ((m_q == M_IDLE) || look_load_hit || look_store_hit);
+	// (closed while the flush engine runs or the L1D is out of the directory; a flush or an Online is taken
+	// in M_IDLE before a core request)
+	assign core_req_ready_o = !(snp_valid_i && !s_hold) && ((m_q == M_IDLE && !flush_req_i && !online_req_i) ||
+	                          look_load_hit || look_store_hit);
 	assign accept           = core_req_valid_i && core_req_ready_o;
-	assign acc_rd           = accept && (!core_req_we_i || core_req_amo_i);
+	// (an uncached access reads no sram: a store hit next to it is written at once, never buffered, so the
+	// buffer lives only in M_LOOK; before plan 6 an uncached load counted here and left the word buffered in
+	// M_IO, where a snoop could read the line without it)
+	assign acc_rd           = accept && (!core_req_we_i || core_req_amo_i) && soc_pkg::cacheable(core_req_addr_i);
 	assign wait_done        = (m_q == M_WAIT) && gnt_done_q && !req_valid_q && !nxt_valid_q && !wb_valid_q;
 
 	always_comb begin
@@ -413,6 +470,8 @@ module l1d #(
 			t_en = 1'b1;
 		end else if (m_q == M_REREAD) begin
 			t_en = 1'b1; t_addr = q_set;
+		end else if (m_q == M_FSCAN && fl_any) begin
+			t_en = 1'b1; t_addr = fl_set_q;
 		end else if (m_q == M_WAIT && g_fill) begin
 			t_en   = 1'b1;
 			t_we   = 1'b1;
@@ -426,6 +485,8 @@ module l1d #(
 			d_en = '1;
 		end else if (m_q == M_REREAD) begin
 			d_en = '1; d_addr = q_set;
+		end else if (m_q == M_FSCAN && fl_any) begin
+			d_en = '1; d_addr = fl_set_q;
 		end else if (m_q == M_WAIT && gnt_valid_i) begin
 			d_addr = q_set;
 			if (g_fill) begin
@@ -482,6 +543,10 @@ module l1d #(
 			resv_v_q    <= 1'b0;
 			hold_q      <= '0;
 			held_q      <= 1'b0;
+			fl_set_q    <= '0;
+			fl_bank_q   <= '0;
+			fl_sent_q   <= 1'b0;
+			fl_abort_q  <= 1'b0;
 			perf_q      <= '0;
 		end else begin
 			if (req_valid_q && req_ready_i) req_valid_q <= 1'b0;
@@ -564,6 +629,9 @@ module l1d #(
 				endcase
 			end
 
+			// the flush engine waits for the PutAck of the line it gave up
+			if (gnt_valid_i && m_q == M_FWAIT && gnt_i.op == soc_pkg::GNT_PUT_ACK) wb_valid_q <= 1'b0;
+
 			// ------------------------------------------------ store buffer
 			if (sb_drain) sb_valid_q <= 1'b0;
 			if (st_buf) begin
@@ -578,6 +646,13 @@ module l1d #(
 			// the state is defined only after the first reset (the simulations start from random values)
 			if (reset_seen && look_store_hit && sb_valid_q) $error("l1d: a store hit found the store buffer full");
 			if (reset_seen && sb_valid_q && m_q != M_LOOK) $error("l1d: the store buffer is full outside M_LOOK");
+			// plan 6: a grant comes only for what this L1D waits for; out of the directory it holds no line
+			if (reset_seen && gnt_valid_i && !(m_q == M_WAIT || fl_ack ||
+			                                   (m_q == M_FWAIT && gnt_i.op == soc_pkg::GNT_PUT_ACK)))
+				$error("l1d %0d: grant %0d in state %0d", AGENT_ID, gnt_i.op, m_q);
+			if (reset_seen && m_q == M_DOWN)
+				for (int k = 0; k < NL; k++)
+					if (st_q[k] != L_I) $error("l1d %0d: out of the directory with line %0d valid", AGENT_ID, k);
 `endif
 
 			// ------------------------------------------------ the core's request
@@ -595,7 +670,72 @@ module l1d #(
 				q_atop  <= core_req_atop_i;
 			end
 			unique case (m_q)
-				M_IDLE: if (accept) m_q <= soc_pkg::cacheable(core_req_addr_i) ? M_LOOK : M_IO;
+				M_IDLE: if (flush_req_i) begin
+					m_q        <= M_FSCAN;
+					fl_set_q   <= '0;
+					fl_bank_q  <= '0;
+					fl_sent_q  <= 1'b0;
+					fl_abort_q <= 1'b0;
+					resv_v_q   <= 1'b0;                     // the reservation ends with the power-down
+					held_q     <= 1'b0;
+					hold_q     <= '0;
+				end else if (online_req_i) begin
+					m_q        <= M_FON;
+					fl_bank_q  <= '0;
+					fl_sent_q  <= 1'b0;
+					fl_abort_q <= 1'b0;
+				end else if (accept) m_q <= soc_pkg::cacheable(core_req_addr_i) ? M_LOOK : M_IO;
+				// ---- the flush engine
+				M_FSCAN: if (fl_abort) begin
+					m_q <= M_IDLE;                          // flush_aborted_o now
+				end else if (fl_any) begin
+					m_q <= M_FREAD;                         // the set is being read
+				end else if (fl_last_set) begin
+					m_q <= M_FOFF;
+				end else begin
+					fl_set_q <= fl_set_q + SET_W'(1);
+				end
+				M_FREAD: if (!fl_any) begin
+					m_q <= M_FSCAN;                         // a snoop took the line meanwhile
+				end else begin
+					// the set as read: its first valid way leaves through the write-back buffer
+					st_q[{fl_set_q, fl_way}] <= L_I;
+					wb_valid_q  <= 1'b1;
+					wb_line_q   <= {t_rdata[fl_way*TAG_W +: TAG_W], fl_set_q};
+					wb_data_q   <= d_rdata[fl_way];
+					wb_dirty_q  <= st_q[{fl_set_q, fl_way}] == L_M;
+					req_valid_q <= 1'b1;
+					req_q       <= mkreq((st_q[{fl_set_q, fl_way}] == L_M) ? soc_pkg::REQ_PUTM : soc_pkg::REQ_PUTS,
+					                     {t_rdata[fl_way*TAG_W +: TAG_W], fl_set_q}, '0, '0, '1, d_rdata[fl_way]);
+					if (st_q[{fl_set_q, fl_way}] == L_M) perf_q.writebacks <= perf_q.writebacks + 64'd1;
+					m_q         <= M_FWAIT;
+				end
+				M_FWAIT: if (!wb_valid_q && !req_valid_q) m_q <= M_FSCAN;
+				M_FOFF, M_FON: begin
+					if (!fl_sent_q && !req_valid_q) begin
+						req_valid_q <= 1'b1;
+						req_q       <= mkreq((m_q == M_FOFF) ? soc_pkg::REQ_OFFLINE : soc_pkg::REQ_ONLINE,
+						                     LA'(fl_bank_q), '0, '0, '0, '0);
+						fl_sent_q   <= 1'b1;
+					end
+					if (fl_ack) begin
+						fl_sent_q <= 1'b0;
+						if (!fl_last_bank) fl_bank_q <= fl_bank_q + BK_W'(1);
+						else if (m_q == M_FON) m_q <= M_IDLE;                 // online_done_o or flush_aborted_o now
+						else begin
+							fl_bank_q <= '0;
+							m_q       <= fl_abort ? M_FON : M_DOWN;          // an abort after Offline: rejoin at once
+						end
+					end
+				end
+				M_DOWN: if (online_req_i) begin
+					m_q       <= M_FON;
+					fl_bank_q <= '0;
+				end else if (flush_req_i && flush_abort_i) begin
+					m_q        <= M_FON;                    // not yet accepted: rejoin and deny
+					fl_bank_q  <= '0;
+					fl_abort_q <= 1'b1;
+				end
 				M_REREAD: begin
 					// the buffered word was written in the M_LOOK before, or an atomic got its line: read the set
 					// again, look it up once more
@@ -705,6 +845,7 @@ module l1d #(
 				M_IOW:  if (io_rsp_valid_i) m_q <= M_IDLE;
 				default: m_q <= M_IDLE;
 			endcase
+			if (m_q >= M_FSCAN && m_q <= M_FOFF && flush_abort_i) fl_abort_q <= 1'b1;
 		end
 	end
 

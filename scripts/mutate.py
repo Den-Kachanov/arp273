@@ -105,7 +105,10 @@ def main():
 
     unexplained = []
     broken = []
-    with tempfile.TemporaryDirectory(prefix="mutate_") as tmp, ThreadPoolExecutor(args.jobs) as pool:
+    # the copies and their builds (GBs) go to build/tmp on disk: /tmp may be a tmpfs, which takes RAM
+    (REPO / "build" / "tmp").mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="mutate_", dir=REPO / "build" / "tmp") as tmp, \
+            ThreadPoolExecutor(args.jobs) as pool:
         futures = [pool.submit(run_one, Path(tmp), mod, tests, kexpr, *j) for j in jobs]
         killed = 0
         for f in futures:
