@@ -6,10 +6,17 @@
 //
 //   cores      core_pipe with HART_ID = 0 .. NHARTS-1, all starting at RESET_PC
 //   L1         per hart an L1I (agent 2h + 1: ReadOnce, FENCE.I) and an L1D (agent 2h: MSI, write-back)
-//   coherence  the crossbar (rtl/cache/xbar.sv) between the agents and one L2 bank, the home of every line
-//   memory     the L2 bank's line port goes out as mem_l_* (one line per request)
+//   I/O ports  NDMA I/O-coherent ports (agents 2 NHARTS .. 2 NHARTS + NDMA - 1) for the GPU and DMA: REQ and
+//              GNT only (ReadOnce, WriteOnce, Atomic; no line is ever held, so no snoop); the src field of a
+//              request is set here to the port's agent id. A WriteAck means the write is visible to every
+//              later request of every agent
+//   coherence  the crossbar (rtl/cache/xbar.sv) between the agents and NBANKS L2 banks; line % NBANKS picks
+//              the bank, the home of the line; L2_BYTES is the size of all banks together
+//   memory     the banks' line ports, merged by a round-robin line_arb, go out as mem_l_* (one line per
+//              request, answered in order)
 //   uncached   addresses below 0x8000_0000 leave the L1Ds on their io ports, in order; one round-robin arbiter;
 //                0x0200_0000 .. 0x0200_FFFF  the CLINT: timers and software interrupts
+//                0x0300_1000 .. 0x0300_1FFF  the L2 control block (rtl/cache/l2_ctrl.sv): way masks, counters
 //                anything else               out as io_* (UART, tohost of riscv-tests on the uncached path)
 //   interrupts MSIP and MTIP of every hart from the CLINT; MEIP from outside
 //
@@ -24,7 +31,10 @@ module soc_top #(
 	parameter int L1D_BYTES = 16384,
 	parameter int L1_WAYS   = 4,
 	parameter int L2_BYTES  = 256 * 1024,
-	parameter int L2_WAYS   = 8
+	parameter int L2_WAYS   = 8,
+	parameter int NBANKS    = 1,
+	parameter int NDMA      = 0,
+	localparam int ND       = (NDMA > 0) ? NDMA : 1             // port widths (one unused port when NDMA = 0)
 ) (
 	input  logic                                 clk_i,
 	input  logic                                 rst_ni,
@@ -49,6 +59,14 @@ module soc_top #(
 	input  logic                                 io_rsp_valid_i,
 	input  logic [riscv_pkg::XLEN-1:0]           io_rsp_data_i,
 
+	// the I/O-coherent ports: port d's soc_pkg::req_t / gnt_t in [d*REQ_W +: REQ_W] / [d*GNT_W +: GNT_W]
+	input  logic [ND-1:0]                        dma_req_valid_i,
+	output logic [ND-1:0]                        dma_req_ready_o,
+	input  logic [ND*soc_pkg::REQ_W-1:0]         dma_req_i,
+	output logic [ND-1:0]                        dma_gnt_valid_o,
+	input  logic [ND-1:0]                        dma_gnt_ready_i,
+	output logic [ND*soc_pkg::GNT_W-1:0]         dma_gnt_o,
+
 	input  logic [NHARTS-1:0]                    irq_meip_i,
 
 	// per hart
@@ -66,7 +84,8 @@ module soc_top #(
 	output logic [NHARTS*riscv_pkg::XLEN/8-1:0]  commit_mem_wstrb_o,
 	output logic [NHARTS*64-1:0]                 perf_cycles_o,
 	output logic [NHARTS*64-1:0]                 perf_instret_o,
-	// the cache counters: hart h's l1_perf_t in [h*320 +: 320], the L2 bank's l2_perf_t
+	// the cache counters: hart h's l1_perf_t in [h*320 +: 320]; the L2's l2_perf_t, every field the sum
+	// over the banks
 	output logic [NHARTS*320-1:0]                perf_l1i_o,
 	output logic [NHARTS*320-1:0]                perf_l1d_o,
 	output soc_pkg::l2_perf_t                    perf_l2_o
@@ -74,10 +93,12 @@ module soc_top #(
 
 	localparam int X   = riscv_pkg::XLEN;
 	localparam int S   = X / 8;
-	localparam int NA  = 2 * NHARTS;                          // agents: an L1D and an L1I per hart
+	localparam int NC  = 2 * NHARTS;                          // cache agents: an L1D and an L1I per hart
+	localparam int NA  = NC + NDMA;                           // and the I/O-coherent ports
 	localparam int IW  = (NHARTS > 1) ? $clog2(NHARTS) : 1;
 	localparam int OW  = X + 1 + S + X;                       // an uncached request: addr, we, wstrb, wdata
 	localparam logic [X-1:0] CLINT_BASE = X'(32'h0200_0000);
+	localparam logic [X-1:0] L2C_BASE   = X'(32'h0300_1000);
 
 	// ------------------------------------------------------------------ the agents' channels
 	logic [NA-1:0]           a_req_valid, a_req_ready, a_snp_valid, a_snp_ready;
@@ -219,15 +240,47 @@ module soc_top #(
 		assign unused = ^{stalls, flushes, a_snp_valid[2*h+1], a_snp[(2*h+1)*WS +: WS], a_rsp_ready[2*h+1]};
 	end
 
-	// ------------------------------------------------------------------ crossbar and the L2 bank
-	logic                  b_req_valid, b_req_ready, b_snp_valid, b_snp_ready;
-	logic                  b_rsp_valid, b_rsp_ready, b_gnt_valid, b_gnt_ready;
-	soc_pkg::req_t         b_req;
-	soc_pkg::snp_t         b_snp;
-	soc_pkg::rsp_t         b_rsp;
-	soc_pkg::gnt_t         b_gnt;
+	// ------------------------------------------------------------------ the I/O-coherent ports
+	for (genvar d = 0; d < NDMA; d++) begin : g_dma
+		soc_pkg::req_t r;
+		always_comb begin
+			r     = soc_pkg::req_t'(dma_req_i[d*WQ +: WQ]);
+			r.src = soc_pkg::AGENT_W'(NC + d);
+		end
+		assign a_req_valid[NC+d]        = dma_req_valid_i[d];
+		assign dma_req_ready_o[d]       = a_req_ready[NC+d];
+		assign a_req[(NC+d)*WQ +: WQ]   = r;
+		assign dma_gnt_valid_o[d]       = a_gnt_valid[NC+d];
+		assign a_gnt_ready[NC+d]        = dma_gnt_ready_i[d];
+		assign dma_gnt_o[d*WG +: WG]    = a_gnt[(NC+d)*WG +: WG];
+		// no snoops (nothing is held) and no responses
+		assign a_snp_ready[NC+d]        = 1'b1;
+		assign a_rsp_valid[NC+d]        = 1'b0;
+		assign a_rsp[(NC+d)*WR +: WR]   = '0;
+		/* verilator lint_off UNUSEDSIGNAL */
+		logic unused;
+		assign unused = ^{a_snp_valid[NC+d], a_snp[(NC+d)*WS +: WS], a_rsp_ready[NC+d]};
+		/* verilator lint_on UNUSEDSIGNAL */
+	end
+	if (NDMA == 0) begin : g_no_dma
+		assign dma_req_ready_o = '0;
+		assign dma_gnt_valid_o = '0;
+		assign dma_gnt_o       = '0;
+		/* verilator lint_off UNUSEDSIGNAL */
+		logic unused;
+		assign unused = ^{dma_req_valid_i, dma_req_i, dma_gnt_ready_i};
+		/* verilator lint_on UNUSEDSIGNAL */
+	end
 
-	xbar #(.NAGENTS(NA), .NBANKS(1)) u_xbar (
+	// ------------------------------------------------------------------ crossbar and the L2 banks
+	logic [NBANKS-1:0]     b_req_valid, b_req_ready, b_snp_valid, b_snp_ready;
+	logic [NBANKS-1:0]     b_rsp_valid, b_rsp_ready, b_gnt_valid, b_gnt_ready;
+	logic [NBANKS*WQ-1:0]  b_req;
+	logic [NBANKS*WS-1:0]  b_snp;
+	logic [NBANKS*WR-1:0]  b_rsp;
+	logic [NBANKS*WG-1:0]  b_gnt;
+
+	xbar #(.NAGENTS(NA), .NBANKS(NBANKS)) u_xbar (
 		.clk_i         (clk_i),
 		.rst_ni        (rst_ni),
 		.a_req_valid_i (a_req_valid), .a_req_ready_o (a_req_ready), .a_req_i (a_req),
@@ -240,21 +293,79 @@ module soc_top #(
 		.b_gnt_valid_i (b_gnt_valid), .b_gnt_ready_o (b_gnt_ready), .b_gnt_i (b_gnt)
 	);
 
-	l2_bank #(.BANK_ID(0), .NBANKS(1), .NAGENTS(NA), .BYTES(L2_BYTES), .WAYS(L2_WAYS)) u_l2 (
+	localparam int LA = soc_pkg::LA_W;
+	localparam int LB = soc_pkg::LINE_BITS;
+	localparam int PB = 9 * 64;                              // one l2_perf_t
+	logic [NBANKS-1:0]     m_valid, m_ready, m_we, m_rsp_valid;
+	logic [NBANKS*LA-1:0]  m_line;
+	logic [NBANKS*LB-1:0]  m_data;
+	logic [LB-1:0]         m_rsp_data;
+	logic [NBANKS*PB-1:0]  perf_banks;                       // bank b's l2_perf_t in [b*PB +: PB]
+
+	logic [NA*L2_WAYS-1:0] way_mask;                         // from the L2 control block
+	logic [NA-1:0]         resv_drop [NBANKS];               // one reservation per agent across the banks
+
+	for (genvar b = 0; b < NBANKS; b++) begin : g_bank
+		soc_pkg::snp_t     snp;
+		soc_pkg::gnt_t     gnt;
+		soc_pkg::l2_perf_t perf;
+		logic [NA-1:0]     kill;                             // the other banks' LR/SC/Offline
+		always_comb begin
+			kill = '0;
+			for (int o = 0; o < NBANKS; o++)
+				if (o != b) kill = kill | resv_drop[o];
+		end
+		l2_bank #(.BANK_ID(b), .NBANKS(NBANKS), .NAGENTS(NA), .BYTES(L2_BYTES / NBANKS), .WAYS(L2_WAYS)) u_l2 (
+			.clk_i           (clk_i),
+			.rst_ni          (rst_ni),
+			.req_valid_i     (b_req_valid[b]), .req_ready_o (b_req_ready[b]), .req_i (soc_pkg::req_t'(b_req[b*WQ +: WQ])),
+			.snp_valid_o     (b_snp_valid[b]), .snp_ready_i (b_snp_ready[b]), .snp_o (snp),
+			.rsp_valid_i     (b_rsp_valid[b]), .rsp_ready_o (b_rsp_ready[b]), .rsp_i (soc_pkg::rsp_t'(b_rsp[b*WR +: WR])),
+			.gnt_valid_o     (b_gnt_valid[b]), .gnt_ready_i (b_gnt_ready[b]), .gnt_o (gnt),
+			.mem_req_valid_o (m_valid[b]),
+			.mem_req_ready_i (m_ready[b]),
+			.mem_req_we_o    (m_we[b]),
+			.mem_req_line_o  (m_line[b*LA +: LA]),
+			.mem_req_data_o  (m_data[b*LB +: LB]),
+			.mem_rsp_valid_i (m_rsp_valid[b]),
+			.mem_rsp_data_i  (m_rsp_data),
+			.way_mask_i      (way_mask),
+			.resv_drop_o     (resv_drop[b]),
+			.resv_kill_i     (kill),
+			.perf_o          (perf)
+		);
+		assign b_snp[b*WS +: WS]      = snp;
+		assign b_gnt[b*WG +: WG]      = gnt;
+		assign perf_banks[b*PB +: PB] = perf;
+	end
+
+	// the L2 counters of all banks added up, field by field
+	always_comb begin
+		logic [PB-1:0] sum;
+		sum = '0;
+		for (int b = 0; b < NBANKS; b++)
+			for (int f = 0; f < 9; f++)
+				sum[f*64 +: 64] = sum[f*64 +: 64] + perf_banks[b*PB + f*64 +: 64];
+		perf_l2_o = sum;
+	end
+
+	line_arb #(.N(NBANKS), .DEPTH(4)) u_line_arb (
 		.clk_i           (clk_i),
 		.rst_ni          (rst_ni),
-		.req_valid_i     (b_req_valid), .req_ready_o (b_req_ready), .req_i (b_req),
-		.snp_valid_o     (b_snp_valid), .snp_ready_i (b_snp_ready), .snp_o (b_snp),
-		.rsp_valid_i     (b_rsp_valid), .rsp_ready_o (b_rsp_ready), .rsp_i (b_rsp),
-		.gnt_valid_o     (b_gnt_valid), .gnt_ready_i (b_gnt_ready), .gnt_o (b_gnt),
-		.mem_req_valid_o (mem_l_req_valid_o),
-		.mem_req_ready_i (mem_l_req_ready_i),
-		.mem_req_we_o    (mem_l_req_we_o),
-		.mem_req_line_o  (mem_l_req_line_o),
-		.mem_req_data_o  (mem_l_req_data_o),
-		.mem_rsp_valid_i (mem_l_rsp_valid_i),
-		.mem_rsp_data_i  (mem_l_rsp_data_i),
-		.perf_o          (perf_l2_o)
+		.in_req_valid_i  (m_valid),
+		.in_req_ready_o  (m_ready),
+		.in_req_we_i     (m_we),
+		.in_req_line_i   (m_line),
+		.in_req_data_i   (m_data),
+		.in_rsp_valid_o  (m_rsp_valid),
+		.in_rsp_data_o   (m_rsp_data),
+		.out_req_valid_o (mem_l_req_valid_o),
+		.out_req_ready_i (mem_l_req_ready_i),
+		.out_req_we_o    (mem_l_req_we_o),
+		.out_req_line_o  (mem_l_req_line_o),
+		.out_req_data_o  (mem_l_req_data_o),
+		.out_rsp_valid_i (mem_l_rsp_valid_i),
+		.out_rsp_data_i  (mem_l_rsp_data_i)
 	);
 
 	// ------------------------------------------------------------------ uncached: arbiter, decode
@@ -282,11 +393,18 @@ module soc_top #(
 	);
 	assign {u_addr, u_we, u_wstrb, u_wdata} = u_bus;
 
-	logic to_clint, clint_q;
+	// which device answers the request in flight (one at a time: the arbiter waits for the response)
+	logic to_clint, to_l2c, clint_q, l2c_q;
 	assign to_clint = (u_addr[X-1:16] == CLINT_BASE[X-1:16]);
+	assign to_l2c   = (u_addr[X-1:12] == L2C_BASE[X-1:12]);
 	always_ff @(posedge clk_i) begin
-		if (!rst_ni)                 clint_q <= 1'b0;
-		else if (u_valid && u_ready) clint_q <= to_clint;
+		if (!rst_ni) begin
+			clint_q <= 1'b0;
+			l2c_q   <= 1'b0;
+		end else if (u_valid && u_ready) begin
+			clint_q <= to_clint;
+			l2c_q   <= to_l2c;
+		end
 	end
 
 	logic         c_ready, c_rsp_v;
@@ -307,15 +425,32 @@ module soc_top #(
 		.msip_o      (msip)
 	);
 
-	assign io_req_valid_o = u_valid & ~to_clint;
+	logic         l_ready, l_rsp_v;
+	logic [X-1:0] l_rsp_d;
+	l2_ctrl #(.NAGENTS(NA), .NCPU(NC), .WAYS(L2_WAYS), .NBANKS(NBANKS)) u_l2_ctrl (
+		.clk_i       (clk_i),
+		.rst_ni      (rst_ni),
+		.req_valid_i (u_valid & to_l2c),
+		.req_ready_o (l_ready),
+		.req_addr_i  (u_addr[11:0]),
+		.req_we_i    (u_we),
+		.req_wstrb_i (u_wstrb),
+		.req_wdata_i (u_wdata),
+		.rsp_valid_o (l_rsp_v),
+		.rsp_data_o  (l_rsp_d),
+		.perf_i      (perf_banks),
+		.way_mask_o  (way_mask)
+	);
+
+	assign io_req_valid_o = u_valid & ~to_clint & ~to_l2c;
 	assign io_req_addr_o  = u_addr;
 	assign io_req_we_o    = u_we;
 	assign io_req_wstrb_o = u_wstrb;
 	assign io_req_wdata_o = u_wdata;
 
-	assign u_ready = to_clint ? c_ready : io_req_ready_i;
-	assign u_rsp_v = clint_q ? c_rsp_v : io_rsp_valid_i;
-	assign u_rsp_d = clint_q ? c_rsp_d : io_rsp_data_i;
+	assign u_ready = to_clint ? c_ready : to_l2c ? l_ready : io_req_ready_i;
+	assign u_rsp_v = clint_q ? c_rsp_v : l2c_q ? l_rsp_v : io_rsp_valid_i;
+	assign u_rsp_d = clint_q ? c_rsp_d : l2c_q ? l_rsp_d : io_rsp_data_i;
 
 	/* verilator lint_off UNUSEDSIGNAL */
 	logic [IW-1:0] unused_id;

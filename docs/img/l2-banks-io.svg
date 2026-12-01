@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 610" width="980" height="610" font-family="DejaVu Sans, sans-serif" font-size="12">
+<rect width="980" height="610" fill="#ffffff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#444"/></marker></defs>
+<text x="490" y="26" text-anchor="middle" font-size="16" font-weight="bold" fill="#222">soc_top memory system after step 4.3 (ADR 027)</text>
+<text x="490" y="44" text-anchor="middle" font-size="11" fill="#555">NHARTS harts, NBANKS L2 banks, NDMA I/O-coherent ports; L2_BYTES is the size of all banks together</text>
+
+<!-- agents -->
+<rect x="20" y="70" width="210" height="96" rx="8" fill="#eaf1fb" stroke="#12305e" stroke-width="1.5"/>
+<text x="125" y="90" text-anchor="middle" font-weight="bold">hart h (Sol 2)</text>
+<rect x="34" y="102" width="86" height="50" rx="4" fill="#fff" stroke="#777"/>
+<text x="77" y="122" text-anchor="middle" font-weight="bold" font-size="11">L1I</text>
+<text x="77" y="139" text-anchor="middle" font-size="10" fill="#555">agent 2h+1</text>
+<rect x="130" y="102" width="86" height="50" rx="4" fill="#fff" stroke="#777"/>
+<text x="173" y="122" text-anchor="middle" font-weight="bold" font-size="11">L1D (MSI)</text>
+<text x="173" y="139" text-anchor="middle" font-size="10" fill="#555">agent 2h</text>
+<text x="125" y="184" text-anchor="middle" font-size="10" fill="#555">… one pair per hart …</text>
+
+<rect x="20" y="200" width="210" height="110" rx="8" fill="#fdecec" stroke="#b03a3a" stroke-width="1.5"/>
+<text x="125" y="220" text-anchor="middle" font-weight="bold">I/O-coherent port d (dma)</text>
+<text x="125" y="236" text-anchor="middle" font-size="10" fill="#555">agent 2·NHARTS + d: GPU, DMA</text>
+<g font-size="10.5">
+<text x="32" y="256">ReadOnce, WriteOnce (strobes),</text>
+<text x="32" y="272">Atomic (AMO, LR, SC); alloc hint</text>
+<text x="32" y="288">up to 8 in flight (txn)</text>
+<text x="32" y="304">REQ + GNT only: holds no line</text>
+</g>
+
+<!-- crossbar -->
+<rect x="270" y="70" width="140" height="240" rx="8" fill="#f1f3f6" stroke="#555" stroke-width="1.5"/>
+<text x="340" y="92" text-anchor="middle" font-weight="bold">xbar</text>
+<g font-size="10.5" font-weight="bold">
+<text x="282" y="122" fill="#2f63c9">REQ → bank</text>
+<text x="282" y="150" fill="#23896a">RSP → bank</text>
+<text x="282" y="178" fill="#c8721e">SNP → agent</text>
+<text x="282" y="206" fill="#7d4fc0">GNT → agent</text>
+</g>
+<text x="340" y="238" text-anchor="middle" font-size="10" fill="#555">bank = line % NBANKS</text>
+<text x="340" y="254" text-anchor="middle" font-size="10" fill="#555">agent = dst field</text>
+<text x="340" y="278" text-anchor="middle" font-size="10" fill="#555">four channels, each</text>
+<text x="340" y="292" text-anchor="middle" font-size="10" fill="#555">its own round robin</text>
+
+<line x1="230" y1="127" x2="268" y2="127" stroke="#444" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<line x1="230" y1="255" x2="268" y2="255" stroke="#444" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+
+<!-- banks -->
+<rect x="450" y="70" width="230" height="104" rx="8" fill="#e8f4f1" stroke="#237f7a" stroke-width="1.5"/>
+<text x="565" y="90" text-anchor="middle" font-weight="bold">l2_bank 0 (lines l % B = 0)</text>
+<g font-size="10.5">
+<text x="462" y="110">directory I/S/M, sharers, owner</text>
+<text x="462" y="126">victim only in the requester's ways</text>
+<text x="462" y="142">no allocation: line kept in the entry</text>
+<text x="462" y="158">memory: round robin of its entries</text>
+</g>
+<rect x="450" y="206" width="230" height="104" rx="8" fill="#e8f4f1" stroke="#237f7a" stroke-width="1.5"/>
+<text x="565" y="226" text-anchor="middle" font-weight="bold">l2_bank B−1</text>
+<text x="565" y="246" text-anchor="middle" font-size="10.5">the same RTL, BANK_ID = B−1</text>
+<text x="565" y="262" text-anchor="middle" font-size="10.5">L2_BYTES / NBANKS each</text>
+<text x="565" y="292" text-anchor="middle" font-size="10" fill="#555">(1 bank: as before step 4.3)</text>
+
+<line x1="410" y1="122" x2="448" y2="122" stroke="#444" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<line x1="410" y1="258" x2="448" y2="258" stroke="#444" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+
+<!-- reservation drop/kill between banks -->
+<path d="M 684 122 C 726 122, 726 258, 684 258" fill="none" stroke="#b03a3a" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="736" y="182" font-size="10.5" fill="#b03a3a" font-weight="bold">resv_drop → resv_kill</text>
+<text x="736" y="198" font-size="10" fill="#b03a3a">one LR/SC reservation</text>
+<text x="736" y="212" font-size="10" fill="#b03a3a">per agent across banks</text>
+
+<!-- line arbiter and memory -->
+<rect x="460" y="350" width="210" height="80" rx="8" fill="#fff6dc" stroke="#9a7a1f" stroke-width="1.5"/>
+<text x="565" y="372" text-anchor="middle" font-weight="bold">line_arb</text>
+<text x="565" y="390" text-anchor="middle" font-size="10.5">banks' line ports → one, round robin</text>
+<text x="565" y="406" text-anchor="middle" font-size="10.5">FIFO of bank ids (DEPTH 4):</text>
+<text x="565" y="420" text-anchor="middle" font-size="10.5">in-order answers back to their bank</text>
+<line x1="540" y1="174" x2="540" y2="204" stroke="#9a7a1f" stroke-width="1.2" stroke-dasharray="3,3"/>
+<line x1="600" y1="310" x2="600" y2="348" stroke="#9a7a1f" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="608" y="334" font-size="10" fill="#555">mem_req / mem_rsp of every bank</text>
+<rect x="760" y="350" width="200" height="80" rx="8" fill="#f1f3f6" stroke="#777" stroke-width="1.5"/>
+<text x="860" y="372" text-anchor="middle" font-weight="bold">memory (mem_l_*)</text>
+<text x="860" y="392" text-anchor="middle" font-size="10.5">64-byte lines, answered in order</text>
+<text x="860" y="408" text-anchor="middle" font-size="10.5">step 7: one AXI4 port per bank</text>
+<line x1="670" y1="390" x2="758" y2="390" stroke="#444" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+
+<!-- uncached path -->
+<rect x="20" y="350" width="390" height="110" rx="8" fill="#fbf4e8" stroke="#c9801f" stroke-width="1.5"/>
+<text x="215" y="370" text-anchor="middle" font-weight="bold">uncached path (addresses below 0x8000_0000)</text>
+<text x="215" y="388" text-anchor="middle" font-size="10.5">the L1Ds' io ports → rr_arbiter → decode</text>
+<g font-size="10.5">
+<text x="32" y="410">0x0200_0000</text><text x="130" y="410">CLINT (msip, mtimecmp, mtime)</text>
+<text x="32" y="428" font-weight="bold">0x0300_1000</text><text x="130" y="428" font-weight="bold">l2_ctrl</text>
+<text x="32" y="446">otherwise</text><text x="130" y="446">io_* (UART, devices)</text>
+</g>
+
+<rect x="20" y="480" width="460" height="112" rx="8" fill="#ffffff" stroke="#c9801f" stroke-width="1.5"/>
+<text x="250" y="500" text-anchor="middle" font-weight="bold">l2_ctrl registers (64 bits each)</text>
+<g font-size="10.5">
+<text x="32" y="520">0x000 + 8·a</text><text x="190" y="520">way mask of agent a (reset: all ways;</text>
+<text x="190" y="535">a cache cannot get 0; an I/O agent with 0</text>
+<text x="190" y="550">allocates nothing)</text>
+<text x="32" y="568">0x400 + 8·(16·b + k)</text><text x="190" y="568">counter k of bank b (l2_perf_t order)</text>
+<text x="32" y="584">0x800</text><text x="190" y="584">NBANKS | WAYS &lt;&lt; 16 | NAGENTS &lt;&lt; 32</text>
+</g>
+<path d="M 436 480 L 436 290 L 448 290" fill="none" stroke="#c9801f" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="446" y="462" font-size="10.5" fill="#c9801f" font-weight="bold">way_mask_i → every bank</text>
+<text x="446" y="478" font-size="10.5" fill="#c9801f" font-weight="bold">perf_o of every bank → counters</text>
+</svg>

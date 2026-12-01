@@ -94,4 +94,6 @@ buffered line, random loads and stores against a byte model. Several real L1Ds a
 random coherence tester `tb/unit/test_coherence.py` ([l2_bank](l2_bank.md#testing)). Mutation check:
 `scripts/mutants/l1d.py`, 38 mutants against `test_l1d.py` and `test_coherence.py`, all caught (2026-11-30). A
 mutant that let a snoop to a far AMO's line wait survived: that snoop can only meet the write-back buffer,
-which is answered on its own path, so the term was removed from the RTL.
+which is answered on its own path, so the term was removed from the RTL. `test_snoop_to_a_far_amos_line_is_answered`
+(plan 4.3) holds that case: an `Inv` ordered before the AMO's `PutS` is answered from the buffer while the
+AMO waits.

@@ -31,6 +31,14 @@ def la_w(xlen):
     return xlen - OFF_W
 
 
+def req_w(xlen):
+    """width of soc_pkg::req_t"""
+    return 4 + AGENT_W + TXN_W + la_w(xlen) + OFF_W + 5 + 1 + LINE_BYTES + LINE_BITS
+
+
+GNT_W = 4 + AGENT_W + TXN_W + 1 + LINE_BITS
+
+
 def _pack(fields):
     """fields: list of (value, width), first = most significant (packed struct order)"""
     v = 0

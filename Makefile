@@ -171,6 +171,10 @@ ifeq ($(PARAMS),)
 $(error unknown CONFIG=$(CONFIG); see rtl/sol/configs.json)
 endif
 endif
+# NBANKS=N: the cached SoC (CORE=soc, make smp) with N L2 banks (plan 4.3); a parameter like the others
+ifneq ($(NBANKS),)
+PARAMS   := $(strip $(PARAMS) NBANKS=$(NBANKS))
+endif
 PTAG     := $(if $(strip $(PARAMS)),_$(subst =,,$(subst $(space),_,$(strip $(PARAMS)))))
 GPARAMS  := $(addprefix -G,$(PARAMS))
 PIPE_SIM := $(BUILD)/core_pipe$(PTAG)_sim

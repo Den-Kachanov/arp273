@@ -1,11 +1,14 @@
 # SPDX-License-Identifier: CERN-OHL-S-2.0
 # SPDX-FileCopyrightText: 2026 Denys Kachanov
 """
-The random coherence tester (plan 4.2 Task 1): NA L1Ds, the crossbar and one L2 bank (tb/rtl/coh_tb.sv),
-the L2 small enough (32 lines) that the 36 lines in use force inclusive back-invalidations, the L1Ds small
+The random coherence tester (plan 4.2 Task 1): NA L1Ds, the crossbar and NB L2 banks (tb/rtl/coh_tb.sv),
+the L2 small enough (32 lines in all) that the 36 lines in use force inclusive back-invalidations, the L1Ds small
 (4 sets x 2 ways). Every request is checked against a shadow memory in the cycle it takes effect
 (coh_check.py), every response against what its request saw; SWMR is checked every cycle and the directory
 against the L1Ds at the end (both in coh_tb.sv); a watchdog fails a request without an answer.
+
+ND I/O-coherent agents (plan 4.3, tb/unit/io_agent.py) add ReadOnce, WriteOnce and Atomic of whole lines; their
+requests and the L1Ds' far atomics take effect in the home (coh_tb.sv hx_*).
 
 COH_SEEDS (default "1-2") and COH_OPS (default 3000 per agent) set the size of the random runs; the plan's
 full run is COH_SEEDS=1-20 COH_OPS=20000.
@@ -18,6 +21,7 @@ import cocotb
 import coh
 import coh_check
 import common
+import io_agent
 import pytest
 from cocotb.clock import Clock
 from cocotb.triggers import Event, FallingEdge, RisingEdge
@@ -45,8 +49,12 @@ class Op:
 class Tester:
     """drives the NA flattened core ports, watches pf_kind/pf_data and the responses, and checks"""
 
-    def __init__(self, dut, na, stall, seed=1):
+    def __init__(self, dut, na, stall, seed=1, nio=None):
         self.dut, self.na, self.xlen = dut, na, common.xlen()
+        self.nb_banks = int(os.environ.get("NB", "1"))
+        nio = nd_of() if nio is None else nio
+        self.io = [io_agent.IoPort(na + d) for d in range(nio)]
+        self.gnt_stall = 0.0                   # the I/O agents' GNT ready: 1 - gnt_stall of the cycles
         self.nb = self.xlen // 8
         self.chk = coh_check.ShadowChecker(self.xlen)
         self.queue = [[] for _ in range(na)]   # ops not yet accepted
@@ -58,13 +66,16 @@ class Tester:
         for s in ("valid", "addr", "we", "wstrb", "wdata", "amo", "atop"):
             getattr(dut, f"core_req_{s}_i").value = 0
         dut.dir_check_i.value = 0
+        dut.dma_req_valid_i.value = 0
+        dut.dma_req_i.value = 0
+        dut.dma_gnt_ready_i.value = (1 << max(nio, 1)) - 1
         dut.rst_ni.value = 0
         cocotb.start_soon(Clock(dut.clk_i, 10, unit="ns").start())
         self.task = cocotb.start_soon(self._run())
 
     async def reset(self, seed=1):
         """a reset; the memory below the L2 and the shadow start again from the pattern"""
-        assert not any(self.queue) and not any(self.flight)
+        assert not any(self.queue) and not any(self.flight) and not any(p.busy() for p in self.io)
         await FallingEdge(self.dut.clk_i)
         self.dut.rst_ni.value = 0
         self.chk = coh_check.ShadowChecker(self.xlen)
@@ -110,12 +121,25 @@ class Tester:
             dut.core_req_wdata_i.value = wdata
             dut.core_req_amo_i.value = amo
             dut.core_req_atop_i.value = atop
+            ivalid = ireq = 0
+            for d, p in enumerate(self.io):
+                r = p.offer(X)
+                if r is not None:
+                    ivalid |= 1 << d
+                    ireq |= r << (d * coh.req_w(X))
+            if self.io:
+                dut.dma_req_valid_i.value = ivalid
+                dut.dma_req_i.value = ireq
+                dut.dma_gnt_ready_i.value = sum(1 << d for d in range(len(self.io))
+                                                if self.rng.random() >= self.gnt_stall)
             await RisingEdge(dut.clk_i)
             self.cycle += 1
             if self.cycle % 100_000 == 0:
                 dut._log.info(f"cycle {self.cycle}: {self.chk.counts}, queued {[len(q) for q in self.queue]}")
             if int(dut.rst_ni.value):
                 self._sample(valid)
+                if self.io:
+                    self._sample_io(ivalid)
             await FallingEdge(dut.clk_i)
 
     def _sample(self, valid):
@@ -126,6 +150,9 @@ class Tester:
         kinds = int(dut.pf_kind_o.value)
         pdata = int(dut.pf_data_o.value)
         assert not int(dut.swmr_err_o.value), f"cycle {self.cycle}: SWMR broken"
+        self.chk.now = self.cycle
+        self._trace()
+        self._home_effects()
         # effects first: stores before loads in one cycle cannot meet on a line (SWMR), so the order is free
         for a in range(self.na):
             k = self._field(kinds, a, 2)
@@ -138,6 +165,13 @@ class Tester:
             assert k == want, f"cycle {self.cycle}: agent {a} effect {k} for a {op.kind} of {op.addr:#x}"
             d = self._field(pdata, a, X)
             op.seen = d
+            if int(os.environ.get("COH_TRACE_LINE", "0"), 0) == op.addr >> coh.OFF_W:
+                dut._log.info(f"T {self.cycle} EFFECT agent {a} {op.kind} {op.addr:#x} data {d:#x} "
+                              f"m_q {int(dut.g_a[a].u_l1d.m_q.value)} look_hit {int(dut.g_a[a].u_l1d.look_load_hit.value)}")
+                u = dut.g_a[a].u_l1d
+                dut._log.info(f"   set ways: st {[int(dut.l1_st[a][k].value) for k in range(8)]} "
+                              f"line {[hex(int(dut.l1_line[a][k].value)) for k in range(8)]} "
+                              f"sb_valid {int(u.sb_valid_q.value)} wb_valid {int(u.wb_valid_q.value)}")
             if op.kind == "load":
                 self.chk.on_load_done(self.cycle, a, op.addr, d)
             elif op.kind == "store":
@@ -164,12 +198,143 @@ class Tester:
             for op in self.flight[a][:1] + self.queue[a][:1]:
                 if op.since is None:
                     op.since = self.cycle
+                if self.cycle - op.since >= WATCHDOG:
+                    self.dump()
                 assert self.cycle - op.since < WATCHDOG, \
                     f"watchdog: agent {a} {op.kind} {op.addr:#x} not done after {WATCHDOG} cycles"
 
+    def _trace(self):
+        """env COH_TRACE_LINE=<line address>: log every message of that line on the four channels"""
+        ln = int(os.environ.get("COH_TRACE_LINE", "0"), 0)
+        if not ln:
+            return
+        dut, X = self.dut, self.xlen
+        for b in range(self.nb_banks):
+            u = dut.g_b[b].u_l2
+            if int(u.req_valid_i.value) and int(u.req_ready_o.value):
+                r = coh.unpack_req(X, int(u.req_i.value))
+                if r["line"] == ln or (r["src"] == 0 and 7850 < self.cycle < 7940):
+                    dut._log.info(f"T {self.cycle} REQ {r['op']} src {r['src']} line {r['line']:#x} bank {b}")
+            if int(u.snp_valid_o.value) and int(u.snp_ready_i.value):
+                op, dst, line = coh.unpack_snp(X, int(u.snp_o.value))
+                if line == ln:
+                    dut._log.info(f"T {self.cycle} SNP {op} dst {dst}")
+            if int(u.rsp_valid_i.value):
+                r = coh.unpack_rsp(X, int(u.rsp_i.value))
+                if r["line"] == ln:
+                    dut._log.info(f"T {self.cycle} RSP {r['op']} src {r['src']} dirty {r['dirty']}")
+            if int(u.gnt_valid_o.value) and int(u.gnt_ready_i.value):
+                op, dst, txn, err, data = coh.unpack_gnt(int(u.gnt_o.value))
+                dut._log.info(f"T {self.cycle} GNT {op} dst {dst} txn {txn} byte10 {(data >> 80) & 0xFF}")
+            if int(u.mem_req_valid_o.value) and int(u.mem_req_ready_i.value) and int(u.mem_req_line_o.value) == ln:
+                dut._log.info(f"T {self.cycle} MEM we {int(u.mem_req_we_o.value)} byte10 "
+                              f"{(int(u.mem_req_data_o.value) >> 80) & 0xFF}")
+
+    def _home_effects(self):
+        """the requests that took effect in a home this cycle: an I/O agent's, or an L1D's far atomic"""
+        dut, X = self.dut, self.xlen
+        hv = int(dut.hx_valid_o.value)
+        if not hv:
+            return
+        srcs, txns = int(dut.hx_src_o.value), int(dut.hx_txn_o.value)
+        olds, scoks = int(dut.hx_old_o.value), int(dut.hx_scok_o.value)
+        events = []
+        for b in range(self.nb_banks):
+            if (hv >> b) & 1:
+                src, txn = self._field(srcs, b, coh.AGENT_W), self._field(txns, b, coh.TXN_W)
+                lr = src >= self.na and txn in self.io[src - self.na].flight and \
+                    self.io[src - self.na].flight[txn].atop == "lr"
+                events.append((lr, b, src, txn))
+        # the banks of one cycle act at once: a bank learns of another bank's LR one cycle later (resv_kill_i),
+        # so an SC in the same cycle as an LR of its agent in another bank is ordered before that LR
+        for _, b, src, txn in sorted(events):
+            old, scok = self._field(olds, b, coh.LINE_BITS), (scoks >> b) & 1
+            if src < self.na:
+                pend = [o for o in self.flight[src] if o.seen is None]
+                assert pend and pend[0].kind == "amo", f"cycle {self.cycle}: agent {src} atomic in the home unexpected"
+                op = pend[0]
+                d = self._field(old, (op.addr % coh.LINE_BYTES) // self.nb, X)
+                op.seen = d
+                self.chk.on_atomic_done(self.cycle, src, op.atop, op.addr, op.wdata, op.wstrb, d)
+                continue
+            port = self.io[src - self.na]
+            assert txn in port.flight, f"cycle {self.cycle}: home effect of agent {src} txn {txn} not in flight"
+            op = port.flight[txn]
+            assert op.seen is None, f"cycle {self.cycle}: agent {src} txn {txn} took effect twice"
+            if op.kind == "read":
+                self.chk.on_io_read(self.cycle, src, op.line, old)
+                op.seen = old
+            elif op.kind == "write":
+                self.chk.on_io_write(self.cycle, src, op.line, op.data, op.strb)
+                op.seen = 0
+            else:
+                op.seen = self.chk.on_io_atomic(self.cycle, src, op.atop, op.line, op.off, op.data, op.strb, old, scok)
+
+    def _sample_io(self, ivalid):
+        dut = self.dut
+        ready = int(dut.dma_req_ready_o.value)
+        gv, gr = int(dut.dma_gnt_valid_o.value), int(dut.dma_gnt_ready_i.value)
+        gnts = int(dut.dma_gnt_o.value)
+        for d, p in enumerate(self.io):
+            if (gv >> d) & 1 and (gr >> d) & 1:
+                op_name, dst, txn, err, data = coh.unpack_gnt(self._field(gnts, d, coh.GNT_W))
+                assert dst == p.id and not err, f"cycle {self.cycle}: port {d} grant to {dst}, err {err}"
+                assert txn in p.flight, f"cycle {self.cycle}: port {d} grant for txn {txn} not in flight"
+                op = p.flight.pop(txn)
+                assert op.seen is not None, f"cycle {self.cycle}: port {d} answered before its request took effect"
+                want = {"read": "READ_DATA", "write": "WRITE_ACK", "atomic": "ATOMIC_RESP"}[op.kind]
+                assert op_name == want, f"cycle {self.cycle}: port {d} {op.kind} answered {op_name}"
+                if op.kind == "read":
+                    assert data == op.seen, f"cycle {self.cycle}: port {d} ReadOnce answered other data than it read"
+                elif op.kind == "atomic":
+                    n = bin(op.strb).count("1")
+                    assert coh.word(data, op.off, n) == op.seen, \
+                        f"cycle {self.cycle}: port {d} {op.atop} answered {coh.word(data, op.off, n):#x}, saw {op.seen:#x}"
+                op.rsp, op.granted = data, self.cycle
+                p.done.append(op)
+                op.done.set()
+            if (ivalid >> d) & 1 and (ready >> d) & 1:
+                p.taken(self.cycle)
+            for op in list(p.flight.values())[:1] + p.queue[:1]:
+                if op.since is None:
+                    op.since = self.cycle
+                if self.cycle - op.since >= WATCHDOG:
+                    self.dump()
+                assert self.cycle - op.since < WATCHDOG, \
+                    f"watchdog: port {d} {op.kind} line {op.line:#x} not done after {WATCHDOG} cycles"
+
+    def dump(self):
+        """the transactions of every bank (for a watchdog failure)"""
+        dut = self.dut
+        for b in range(self.nb_banks):
+            u = dut.g_b[b].u_l2
+            tt = len(u.t_ph_q)
+            ents = [(i, int(u.t_ph_q[i].value), int(u.t_op_q[i].value), int(u.t_src_q[i].value),
+                     hex(int(u.t_line_q[i].value)), int(u.t_na_q.value) >> i & 1, int(u.t_send_q[i].value),
+                     int(u.t_wait_q[i].value)) for i in range(tt) if int(u.t_valid_q.value) >> i & 1]
+            dut._log.error(f"bank {b}: (entry, phase, op, src, line, na, send, wait) {ents}; ctl {int(u.ctl_q.value)} "
+                           f"mem_busy {int(u.mem_busy_q.value)} fill_pend {int(u.fill_pend_q.value)} "
+                           f"gnt_v {int(u.gnt_valid_q.value)} snp_v {int(u.snp_valid_q.value)} "
+                           f"req_v {int(u.req_valid_i.value)} req_rdy {int(u.req_ready_o.value)} "
+                           f"mem_v {int(u.mem_req_valid_o.value)} mem_rdy {int(u.mem_req_ready_i.value)}")
+        for p in self.io:
+            dut._log.error(f"port {p.id}: queue {len(p.queue)} flight {[(t, o.kind, hex(o.line), o.seen is not None) for t, o in p.flight.items()]}")
+        for a in range(self.na):
+            u = dut.g_a[a].u_l1d
+            st = {n: int(getattr(u, n).value) for n in ("m_q", "sn_q", "far_q", "hold_q", "rsp_valid_q", "wb_valid_q",
+                                                       "gnt_valid_i", "snp_valid_i", "q_la", "req_valid_o",
+                                                       "req_ready_i", "s_defer", "s_hold", "s_wb", "rsp_free")}
+            st["q_la"] = hex(st["q_la"])
+            dut._log.error(f"agent {a}: flight {[(o.kind, hex(o.addr), o.seen is not None) for o in self.flight[a]]} {st}")
+
+    async def io_access(self, d, op):
+        self.io[d].queue.append(op)
+        await op.done.wait()
+        return op.rsp
+
     async def idle(self):
         """until every request has its answer (the watchdog in _sample fails one that hangs)"""
-        while any(self.queue) or any(self.flight):
+        while any(self.queue) or any(self.flight) or any(p.busy() for p in self.io):
             await RisingEdge(self.dut.clk_i)
 
     async def check_directory(self):
@@ -236,6 +401,10 @@ def na_of():
     return int(os.environ["NA"])
 
 
+def nd_of():
+    return int(os.environ.get("ND", "0"))
+
+
 def stall_of():
     return float(os.environ.get("COH_STALL", "0"))
 
@@ -253,9 +422,14 @@ async def test_random_traffic(dut):
         for a in range(t.na):
             for op in t.random_ops(rng, n_ops):
                 t.submit(a, op)
+        lines = [(RAM >> coh.OFF_W) + ln for ln in HOT * 6 + COLD]
+        for p in t.io:
+            p.queue.extend(io_agent.random_io_ops(rng, n_ops, lines, t.xlen))
         await t.check_directory()
         c = t.chk.counts
         assert c["load"] and c["store"] and c["amo"] and c["lr"] and c["sc_ok"] and c["sc_fail"], c
+        if t.io:
+            assert c.get("io_read") and c.get("io_write") and c.get("io_amo") and c.get("io_sc_ok"), c
         dut._log.info(f"seed {seed}: {c}")
 
 
@@ -377,13 +551,23 @@ async def test_reservation_kept_by_own_store(dut):
 
 
 def sources():
-    return [str(common.source(m)) for m in ("sram", "l1d", "xbar_route", "xbar", "l2_bank")]
+    return [str(common.source(m)) for m in ("sram", "l1d", "xbar_route", "xbar", "l2_bank", "line_arb")]
 
 
-@pytest.mark.parametrize("stall", ["0", "0.3"])
-@pytest.mark.parametrize("na", [2, 3, 4])
-@pytest.mark.parametrize("xlen", common.XLENS)
-def test_coherence_runner(xlen, na, stall):
-    """Build NA L1Ds (4 sets x 2 ways) on a 32-line L2 bank and run the tester"""
-    common.run("coh_tb", __file__, xlen, extra_sources=sources(), build_args=[f"-GNA={na}"],
-               extra_env={"NA": str(na), "COH_STALL": stall})
+# (xlen, L1Ds, memory stall, banks, I/O agents). One bank: every L1D count, both XLENs, with and without
+# memory stalls; 2 and 4 banks (the same 32 lines split by line % NB, the line ports merged by line_arb) and
+# 1 and 2 I/O-coherent agents: a few configurations each
+CONFIGS = [(x, na, st, 1, 0) for x in common.XLENS for na in (2, 3, 4) for st in ("0", "0.3")] + \
+          [(64, 4, "0.3", nb, 0) for nb in (2, 4)] + [(32, 3, "0", nb, 0) for nb in (2, 4)] + \
+          [(64, 2, "0.3", 1, 1), (64, 3, "0", 2, 2), (32, 2, "0.3", 2, 1), (32, 4, "0", 1, 2)]
+
+
+def build(xlen, na, nb, nd):
+    return [f"-GNA={na}", f"-GNB={nb}", f"-GND={nd}"]
+
+
+@pytest.mark.parametrize("xlen,na,stall,nb,nd", CONFIGS)
+def test_coherence_runner(xlen, na, stall, nb, nd):
+    """Build NA L1Ds (4 sets x 2 ways) and ND I/O agents on 32 L2 lines in NB banks and run the tester"""
+    common.run("coh_tb", __file__, xlen, extra_sources=sources(), build_args=build(xlen, na, nb, nd),
+               extra_env={"NA": str(na), "COH_STALL": stall, "NB": str(nb), "ND": str(nd)})

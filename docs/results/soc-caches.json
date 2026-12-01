@@ -509,5 +509,338 @@
     "ff": 2833
    }
   }
+ },
+ "banks": {
+  "meta": {
+   "date": "2026-12-01",
+   "commit": "97b53d9 + uncommitted working tree (plan 4.3)",
+   "what": "whole runs of sw/smp programs on soc_top with 4 Sol 2 harts (L1I/L1D 16 KiB/4, L2 256 KiB/8 in all), NBANKS 1 or 2, line memory MEM_LAT 0 or 20; the largest cycle count of the 4 harts and the L2 counters summed over the banks"
+  },
+  "counter": {
+   "nbanks1_lat0": {
+    "max_hart_cycles": 75938,
+    "l2": "hits 10830 misses 13 upgrades 3 recalls 2400 invs 2407 back_invs 0 atomics 5999 mem_reads 13 mem_writes 0"
+   },
+   "nbanks1_lat20": {
+    "max_hart_cycles": 76103,
+    "l2": "hits 10819 misses 13 upgrades 4 recalls 2390 invs 2422 back_invs 0 atomics 5981 mem_reads 13 mem_writes 0"
+   },
+   "nbanks2_lat0": {
+    "max_hart_cycles": 75859,
+    "l2": "hits 10824 misses 13 upgrades 3 recalls 2399 invs 2407 back_invs 0 atomics 5993 mem_reads 13 mem_writes 0"
+   },
+   "nbanks2_lat20": {
+    "max_hart_cycles": 76084,
+    "l2": "hits 10821 misses 13 upgrades 5 recalls 2391 invs 2421 back_invs 0 atomics 5982 mem_reads 13 mem_writes 0"
+   }
+  },
+  "race_free": {
+   "nbanks1_lat0": {
+    "max_hart_cycles": 3546,
+    "l2": "hits 17 misses 28 upgrades 0 recalls 3 invs 0 back_invs 0 atomics 0 mem_reads 28 mem_writes 0"
+   },
+   "nbanks1_lat20": {
+    "max_hart_cycles": 3848,
+    "l2": "hits 17 misses 28 upgrades 0 recalls 3 invs 0 back_invs 0 atomics 0 mem_reads 28 mem_writes 0"
+   },
+   "nbanks2_lat0": {
+    "max_hart_cycles": 3540,
+    "l2": "hits 17 misses 28 upgrades 0 recalls 3 invs 0 back_invs 0 atomics 0 mem_reads 28 mem_writes 0"
+   },
+   "nbanks2_lat20": {
+    "max_hart_cycles": 3832,
+    "l2": "hits 17 misses 28 upgrades 0 recalls 3 invs 0 back_invs 0 atomics 0 mem_reads 28 mem_writes 0"
+   }
+  },
+  "lrsc_contend": {
+   "nbanks1_lat0": {
+    "max_hart_cycles": 600191,
+    "l2": "hits 40019 misses 8 upgrades 1 recalls 40001 invs 3 back_invs 0 atomics 0 mem_reads 8 mem_writes 0"
+   },
+   "nbanks1_lat20": {
+    "max_hart_cycles": 600334,
+    "l2": "hits 40019 misses 8 upgrades 2 recalls 40001 invs 2 back_invs 0 atomics 0 mem_reads 8 mem_writes 0"
+   },
+   "nbanks2_lat0": {
+    "max_hart_cycles": 600193,
+    "l2": "hits 40019 misses 8 upgrades 1 recalls 40001 invs 3 back_invs 0 atomics 0 mem_reads 8 mem_writes 0"
+   },
+   "nbanks2_lat20": {
+    "max_hart_cycles": 600322,
+    "l2": "hits 40018 misses 8 upgrades 1 recalls 40002 invs 1 back_invs 0 atomics 0 mem_reads 8 mem_writes 0"
+   }
+  }
+ },
+ "io_port": {
+  "meta": {
+   "date": "2026-12-01",
+   "commit": "97b53d9 + uncommitted working tree (plan 4.3)",
+   "what": "scripts/io_throughput.py --ops 256: tb/unit/test_io_port.py::test_throughput and ::test_streaming_cost_to_the_cpus on tb/rtl/coh_tb.sv (4 L1Ds of 4 sets x 2 ways, 32 L2 lines in all, 4 transactions per bank, a memory answering 1-3 cycles after a request, one memory request in flight per bank), XLEN 64",
+   "patterns": {
+    "read_l2": "ReadOnce of 8 lines the L2 holds",
+    "read_mem": "ReadOnce without allocation (every one from memory)",
+    "write_mem": "whole-line WriteOnce without allocation (to memory, no read)",
+    "write_l2": "WriteOnce of 8 bytes into lines the L2 holds"
+   },
+   "keys": "ndma<D>_nbanks<B>_bg<G>: D I/O ports each with 256 requests per pattern and up to 4 in flight, B banks, G L1Ds with random traffic meanwhile; latency in cycles from the request taken to its answer",
+   "streaming_cost_to_the_cpus": "two L1Ds load 12 lines (their misses hit the L2) while port 0 streams 64 new lines by ReadOnce with alloc 1 / alloc 0 (as an all-ways / zero way mask): lines the L1Ds then read again from memory",
+   "area": "Yosys 0.66, synth -flatten; abc -lut 6, srams as black boxes, one run, XLEN 64: l2_bank (2 KiB, 4 ways, 5 agents, TT 4) 9642 LUT6 / 7911 FF before (97b53d9) -> 15133 LUT6 / 7930 FF; line_arb (2 inputs, DEPTH 4) 596 LUT6 / 16 FF; l2_ctrl (5 agents, 8 ways, 2 banks) 610 LUT6 / 105 FF",
+   "before_round_robin": "with a fixed priority for the bank's memory (lowest entry first) read_mem had latency_max 1264 (ndma1_nbanks1_bg0, 2026-12-01); the numbers below are with the round robin"
+  },
+  "ndma1_nbanks1_bg0": {
+   "read_l2": {
+    "lines_per_cycle": 0.25,
+    "cycles": 1025,
+    "latency_mean": 4.0,
+    "latency_max": 4
+   },
+   "read_mem": {
+    "lines_per_cycle": 0.202,
+    "cycles": 1270,
+    "latency_mean": 18.67,
+    "latency_max": 23
+   },
+   "write_mem": {
+    "lines_per_cycle": 0.253,
+    "cycles": 1011,
+    "latency_mean": 11.75,
+    "latency_max": 15
+   },
+   "write_l2": {
+    "lines_per_cycle": 0.332,
+    "cycles": 770,
+    "latency_mean": 3.0,
+    "latency_max": 3
+   },
+   "streaming_cost_to_the_cpus": {
+    "alloc1": {
+     "cpu_line_reads_from_memory": 15,
+     "cycles": 1174
+    },
+    "alloc0": {
+     "cpu_line_reads_from_memory": 0,
+     "cycles": 2094
+    }
+   }
+  },
+  "ndma1_nbanks1_bg4": {
+   "read_l2": {
+    "lines_per_cycle": 0.062,
+    "cycles": 4098,
+    "latency_mean": 5.34,
+    "latency_max": 29
+   },
+   "read_mem": {
+    "lines_per_cycle": 0.069,
+    "cycles": 3708,
+    "latency_mean": 6.94,
+    "latency_max": 19
+   },
+   "write_mem": {
+    "lines_per_cycle": 0.082,
+    "cycles": 3133,
+    "latency_mean": 3.89,
+    "latency_max": 22
+   },
+   "write_l2": {
+    "lines_per_cycle": 0.064,
+    "cycles": 3973,
+    "latency_mean": 8.1,
+    "latency_max": 85
+   }
+  },
+  "ndma1_nbanks2_bg0": {
+   "read_l2": {
+    "lines_per_cycle": 0.498,
+    "cycles": 514,
+    "latency_mean": 4.0,
+    "latency_max": 4
+   },
+   "read_mem": {
+    "lines_per_cycle": 0.386,
+    "cycles": 664,
+    "latency_mean": 9.29,
+    "latency_max": 11
+   },
+   "write_mem": {
+    "lines_per_cycle": 0.471,
+    "cycles": 544,
+    "latency_mean": 7.41,
+    "latency_max": 9
+   },
+   "write_l2": {
+    "lines_per_cycle": 0.661,
+    "cycles": 387,
+    "latency_mean": 3.0,
+    "latency_max": 3
+   },
+   "streaming_cost_to_the_cpus": {
+    "alloc1": {
+     "cpu_line_reads_from_memory": 17,
+     "cycles": 859
+    },
+    "alloc0": {
+     "cpu_line_reads_from_memory": 0,
+     "cycles": 1552
+    }
+   }
+  },
+  "ndma1_nbanks2_bg4": {
+   "read_l2": {
+    "lines_per_cycle": 0.197,
+    "cycles": 1300,
+    "latency_mean": 4.61,
+    "latency_max": 25
+   },
+   "read_mem": {
+    "lines_per_cycle": 0.192,
+    "cycles": 1336,
+    "latency_mean": 7.57,
+    "latency_max": 25
+   },
+   "write_mem": {
+    "lines_per_cycle": 0.231,
+    "cycles": 1110,
+    "latency_mean": 3.29,
+    "latency_max": 14
+   },
+   "write_l2": {
+    "lines_per_cycle": 0.183,
+    "cycles": 1400,
+    "latency_mean": 6.18,
+    "latency_max": 50
+   }
+  },
+  "ndma2_nbanks1_bg0": {
+   "read_l2": {
+    "lines_per_cycle": 0.25,
+    "cycles": 2049,
+    "latency_mean": 4.0,
+    "latency_max": 4
+   },
+   "read_mem": {
+    "lines_per_cycle": 0.201,
+    "cycles": 2543,
+    "latency_mean": 18.77,
+    "latency_max": 23
+   },
+   "write_mem": {
+    "lines_per_cycle": 0.248,
+    "cycles": 2067,
+    "latency_mean": 12.06,
+    "latency_max": 15
+   },
+   "write_l2": {
+    "lines_per_cycle": 0.333,
+    "cycles": 1538,
+    "latency_mean": 3.0,
+    "latency_max": 3
+   },
+   "streaming_cost_to_the_cpus": {
+    "alloc1": {
+     "cpu_line_reads_from_memory": 15,
+     "cycles": 1174
+    },
+    "alloc0": {
+     "cpu_line_reads_from_memory": 0,
+     "cycles": 2094
+    }
+   }
+  },
+  "ndma2_nbanks1_bg4": {
+   "read_l2": {
+    "lines_per_cycle": 0.087,
+    "cycles": 5914,
+    "latency_mean": 5.02,
+    "latency_max": 31
+   },
+   "read_mem": {
+    "lines_per_cycle": 0.098,
+    "cycles": 5200,
+    "latency_mean": 9.49,
+    "latency_max": 25
+   },
+   "write_mem": {
+    "lines_per_cycle": 0.118,
+    "cycles": 4351,
+    "latency_mean": 4.73,
+    "latency_max": 19
+   },
+   "write_l2": {
+    "lines_per_cycle": 0.097,
+    "cycles": 5282,
+    "latency_mean": 6.0,
+    "latency_max": 51
+   }
+  },
+  "ndma2_nbanks2_bg0": {
+   "read_l2": {
+    "lines_per_cycle": 0.5,
+    "cycles": 1025,
+    "latency_mean": 4.0,
+    "latency_max": 4
+   },
+   "read_mem": {
+    "lines_per_cycle": 0.387,
+    "cycles": 1323,
+    "latency_mean": 19.48,
+    "latency_max": 23
+   },
+   "write_mem": {
+    "lines_per_cycle": 0.475,
+    "cycles": 1077,
+    "latency_mean": 12.51,
+    "latency_max": 15
+   },
+   "write_l2": {
+    "lines_per_cycle": 0.665,
+    "cycles": 770,
+    "latency_mean": 3.0,
+    "latency_max": 3
+   },
+   "streaming_cost_to_the_cpus": {
+    "alloc1": {
+     "cpu_line_reads_from_memory": 17,
+     "cycles": 859
+    },
+    "alloc0": {
+     "cpu_line_reads_from_memory": 0,
+     "cycles": 1552
+    }
+   }
+  },
+  "ndma2_nbanks2_bg4": {
+   "read_l2": {
+    "lines_per_cycle": 0.248,
+    "cycles": 2062,
+    "latency_mean": 4.43,
+    "latency_max": 12
+   },
+   "read_mem": {
+    "lines_per_cycle": 0.258,
+    "cycles": 1985,
+    "latency_mean": 10.85,
+    "latency_max": 27
+   },
+   "write_mem": {
+    "lines_per_cycle": 0.298,
+    "cycles": 1718,
+    "latency_mean": 5.25,
+    "latency_max": 17
+   },
+   "write_l2": {
+    "lines_per_cycle": 0.246,
+    "cycles": 2080,
+    "latency_mean": 4.62,
+    "latency_max": 47
+   }
+  }
+ },
+ "coremark_nbanks": {
+  "date": "2026-12-01",
+  "commit": "97b53d9 + uncommitted working tree (plan 4.3)",
+  "nbanks1": 1.96,
+  "nbanks2": 1.96,
+  "note": "make coremark CORE=soc, one hart, CRCs valid"
  }
 }

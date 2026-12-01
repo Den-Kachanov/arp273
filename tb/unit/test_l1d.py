@@ -313,6 +313,24 @@ async def test_amo_not_in_m_runs_in_the_home(dut):
 
 
 @cocotb.test()
+async def test_snoop_to_a_far_amos_line_is_answered(dut):
+    """An AMO to a line in S gives it up (PutS) and runs in the home. An Inv of that line, from a transaction the
+    home ordered before the PutS, arrives while the AMO waits: the L1D answers it at once from the write-back
+    buffer, which keeps the line until PutAck (the AMO's grant can only come after that transaction)"""
+    home, io, core, xlen = await setup(dut)
+    b = RAM + 0x7C0
+    await core.load(b)
+    home.hold.add(line_of(b))
+    task = cocotb.start_soon(amo(core, b, ADD, 3))
+    await wait_for(dut, lambda: ops(home, line_of(b))[-2:] == ["PUTS", "ATOMIC"])
+    home.snoop("INV", line_of(b))
+    await wait_for(dut, lambda: len(home.rsps) == 1, limit=40)
+    assert home.rsps[0]["op"] == "INV_ACK"
+    home.release(line_of(b))
+    await task
+
+
+@cocotb.test()
 async def test_lr_sc_upgrade_a_line_in_s(dut):
     """LR to a line in S upgrades it (GetM) and runs in the L1D; the SC stores"""
     home, io, core, xlen = await setup(dut)

@@ -34,12 +34,25 @@ async def setup(dut):
     xlen = common.xlen()
     home = coh.Home(dut, xlen)
     mem = coh.LineMemory(dut, float(os.environ.get("L2_MEM_STALL") or 0), seed=int(os.environ.get("SEED", "1")))
+    dut.way_mask_i.value = (1 << (NAGENTS * WAYS)) - 1
+    dut.resv_kill_i.value = 0
     dut.rst_ni.value = 0
     for _ in range(3):
         await RisingEdge(dut.clk_i)
     await FallingEdge(dut.clk_i)
     dut.rst_ni.value = 1
     return home, mem, coh.Agent(home, 0), coh.Agent(home, 1)
+
+
+def set_mask(dut, agent, mask):
+    """the ways agent may allocate in (the L2 control block drives way_mask_i in the SoC)"""
+    v = int(dut.way_mask_i.value)
+    v &= ~(((1 << WAYS) - 1) << (agent * WAYS))
+    dut.way_mask_i.value = v | (mask << (agent * WAYS))
+
+
+def valid_ways(dut, set_):
+    return [(int(dut.v_q.value) >> (set_ * WAYS + w)) & 1 for w in range(WAYS)]
 
 
 async def do(agent, op, line, **kw):
@@ -193,6 +206,64 @@ async def test_lr_sc(dut):
     await do(a0, "PUTM", line)
     assert coh.word((await atomic(a0, line, "sc", 0, n, 6))[1], 0, n) == 0
     assert coh.word((await do(a1, "READ_ONCE", line))[1], 0, n) == 6
+
+
+@cocotb.test()
+async def test_mask_limits_victims(dut):
+    """Agent 1 may allocate in way 0 only: its four lines of one set all replace way 0, agent 0's lines in
+    ways 1 and 2 stay, way 3 stays empty"""
+    home, mem, a0, a1 = await setup(dut)
+    set_mask(dut, 1, 0b0001)
+    a2 = coh.Agent(home, 2)
+    own = [BASE + SETS * k for k in range(3)]            # set 0, ways 0, 1, 2 (an invalid way goes first)
+    for ln in own:
+        await do(a0, "GETS", ln)
+    for k in range(3, 7):
+        assert (await do(a1, "GETS", BASE + SETS * k))[0] == "DATA_S"
+    assert valid_ways(dut, 0) == [1, 1, 1, 0]
+    assert own[0] not in a0.state, "the line in way 0 was not back-invalidated"
+    reads = mem.reads
+    for ln in own[1:]:
+        assert await do(a2, "READ_ONCE", ln) == ("READ_DATA", coh.pattern(ln))
+    assert mem.reads == reads, "a line outside agent 1's ways was replaced"
+
+
+@cocotb.test()
+async def test_zero_mask_means_no_allocate(dut):
+    """An I/O agent with no ways (and any agent with alloc = 0) is served from memory and allocates
+    nothing: ReadOnce, WriteOnce (partial: read-merge-write; whole line: no read), AMO, LR/SC; a later GetS
+    sees every write; a line the L2 holds is still served from the L2"""
+    home, mem, a0, a1 = await setup(dut)
+    set_mask(dut, 1, 0)
+    ln = BASE + 1
+    reads = mem.reads
+    for _ in range(2):
+        assert await do(a1, "READ_ONCE", ln) == ("READ_DATA", coh.pattern(ln))
+    assert mem.reads == reads + 2 and not any(valid_ways(dut, 1))
+    strb, new = 0xF0F0, coh.pattern(ln, salt=1)
+    assert (await do(a1, "WRITE_ONCE", ln, strb=strb, data=new))[0] == "WRITE_ACK"
+    ref = coh.merge(coh.pattern(ln), new, strb)
+    assert await do(a1, "READ_ONCE", ln) == ("READ_DATA", ref)
+    reads = mem.reads
+    full = coh.pattern(ln, salt=2)
+    assert (await do(a1, "WRITE_ONCE", ln, strb=FULL, data=full))[0] == "WRITE_ACK"
+    assert mem.reads == reads, "a whole-line WriteOnce without allocation read the line first"
+    ref = full
+    g = await atomic(a1, ln, "add", 8, 4, 5)
+    assert g[0] == "ATOMIC_RESP" and coh.word(g[1], 8, 4) == coh.word(ref, 8, 4)
+    ref = coh.merge(ref, coh.amo("add", coh.word(ref, 8, 4), 5, 4) << 64, 0xF << 8)
+    await atomic(a1, ln, "lr", 16, 4, 0)
+    assert coh.word((await atomic(a1, ln, "sc", 16, 4, 0x1234))[1], 16, 4) == 0
+    ref = coh.merge(ref, 0x1234 << 128, 0xF << 16)
+    assert coh.word((await atomic(a1, ln, "sc", 16, 4, 0x9999))[1], 16, 4) == 1, "SC without a reservation"
+    assert not any(valid_ways(dut, 1)), "a request without allocation took a way"
+    assert await do(a0, "GETS", ln) == ("DATA_S", ref)
+    reads = mem.reads
+    assert await do(a1, "READ_ONCE", ln, alloc=0) == ("READ_DATA", ref)
+    assert mem.reads == reads, "a line the L2 holds was read from memory again"
+    other = BASE + 3
+    assert await do(a0, "READ_ONCE", other, alloc=0) == ("READ_DATA", coh.pattern(other))
+    assert valid_ways(dut, 1).count(1) == 1, "ReadOnce with alloc = 0 took a way"
 
 
 @cocotb.test()

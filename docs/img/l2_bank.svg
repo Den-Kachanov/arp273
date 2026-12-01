@@ -22,9 +22,10 @@
 <text x="152" y="98">1 fill: write a line from memory</text>
 <text x="152" y="118">2 DIR: which snoops a request needs</text>
 <text x="152" y="138">3 EXEC: data op, directory, grant</text>
-<text x="152" y="158">4 start a victim write-back</text>
-<text x="152" y="178">5 start a memory read</text>
-<text x="152" y="198">6 take a new request</text>
+<text x="152" y="158">4 memory, round robin of the entries:</text>
+<text x="164" y="173" font-size="10">victim write-back, NAW write, read</text>
+<text x="152" y="193">5 take a new request</text>
+<text x="164" y="208" font-size="10">victim only in the requester's ways</text>
 </g>
 <rect x="152" y="220" width="226" height="64" rx="4" fill="#fff" stroke="#777"/>
 <text x="265" y="240" text-anchor="middle" font-weight="bold" font-size="11">snoop sender</text>
@@ -32,8 +33,8 @@
 <text x="265" y="272" text-anchor="middle" font-size="10" fill="#555">vector of the waiting entry</text>
 <rect x="152" y="296" width="226" height="70" rx="4" fill="#fff" stroke="#777"/>
 <text x="265" y="316" text-anchor="middle" font-weight="bold" font-size="11">Atomic ALU, reservations</text>
-<text x="265" y="334" text-anchor="middle" font-size="10" fill="#555">AMO .W/.D read-modify-write;</text>
-<text x="265" y="348" text-anchor="middle" font-size="10" fill="#555">far AMOs; LR/SC of uncached agents</text>
+<text x="265" y="334" text-anchor="middle" font-size="10" fill="#555">AMO .W/.D; SC checked when it acts</text>
+<text x="265" y="348" text-anchor="middle" font-size="10" fill="#555">far AMOs; LR/SC of I/O agents</text>
 
 <!-- transaction table -->
 <rect x="420" y="50" width="220" height="150" rx="8" fill="#fbf4e8" stroke="#c9801f" stroke-width="1.5"/>
@@ -42,9 +43,9 @@
 <text x="430" y="94">one entry per line in flight:</text>
 <text x="430" y="112">phase VSNP → WB → WBW →</text>
 <text x="430" y="128">FILL → FILLW → DIR → SNP → EXEC</text>
-<text x="430" y="146">request (op, src, offset, strb, data)</text>
-<text x="430" y="162">set and way; victim line</text>
-<text x="430" y="178">send / wait vectors (NAGENTS)</text>
+<text x="430" y="144" fill="#c9801f">no allocation: FILL → answer → NAW</text>
+<text x="430" y="160">request (op, src, txn, strb, data)</text>
+<text x="430" y="176">set and way; victim; send / wait</text>
 </g>
 
 <!-- tags and directory -->
@@ -70,7 +71,7 @@
 <rect x="670" y="220" width="210" height="100" rx="8" fill="#fff6dc" stroke="#777" stroke-width="1.5"/>
 <text x="775" y="242" text-anchor="middle" font-weight="bold">memory port</text>
 <text x="775" y="262" text-anchor="middle" font-size="10.5">mem_req_*: one line per request</text>
-<text x="775" y="280" text-anchor="middle" font-size="10.5">read (fill) or write (victim)</text>
+<text x="775" y="280" text-anchor="middle" font-size="10.5">read (fill), write (victim or NAW)</text>
 <text x="775" y="298" text-anchor="middle" font-size="10.5">one request in flight</text>
 
 <line x1="390" y1="125" x2="418" y2="125" stroke="#444" marker-end="url(#a)"/>
@@ -78,6 +79,10 @@
 <line x1="640" y1="125" x2="668" y2="125" stroke="#444" marker-end="url(#a)"/>
 <line x1="775" y1="200" x2="775" y2="218" stroke="#444" marker-end="url(#a)"/>
 
+<rect x="670" y="334" width="210" height="58" rx="8" fill="#fff" stroke="#b03a3a" stroke-width="1.2"/>
+<text x="775" y="352" text-anchor="middle" font-size="10.5" fill="#c9801f" font-weight="bold">way_mask_i (from l2_ctrl)</text>
+<text x="775" y="368" text-anchor="middle" font-size="10.5" fill="#b03a3a" font-weight="bold">resv_drop_o → other banks</text>
+<text x="775" y="384" text-anchor="middle" font-size="10.5" fill="#b03a3a" font-weight="bold">resv_kill_i ← other banks</text>
 <text x="450" y="415" text-anchor="middle" font-size="11" fill="#333">A GetM to a line held in M elsewhere: DIR sets send = {owner}, the sender emits Recall, the owner's SnpData</text>
 <text x="450" y="433" text-anchor="middle" font-size="11" fill="#333">is written into the sram, the entry moves to EXEC, and the grant DATA_M carries the line (four hops).</text>
 <text x="450" y="455" text-anchor="middle" font-size="10" fill="#555">perf_o: hits, misses, upgrades, recalls, invs, back_invs, atomics, mem_reads, mem_writes</text>

@@ -92,6 +92,7 @@ The core has no address decoder of its own: every address goes out on its ports.
 |---|---|---|
 | `0x0000_0000` | — | Boot ROM |
 | `0x0200_0000` | CLINT: a model in the core harness; the RTL in `soc_top` ([modules/clint.md](modules/clint.md)) | CLINT (`rtl/soc/clint.sv`): `msip`, `mtimecmp`, `mtime` |
+| `0x0300_1000` | L2 control block in `soc_top` ([modules/l2_ctrl.md](modules/l2_ctrl.md)) | the same |
 | `0x0C00_0000` | — | PLIC |
 | `0x1000_0000` | — | UART |
 | `0x1000_1000` | — | GPIO |
@@ -100,6 +101,27 @@ The core has no address decoder of its own: every address goes out on its ports.
 
 Programs end by writing `(exit code << 1) | 1` to the symbol `tohost` (as on Spike). The same ELF runs on
 Spike and on both cores (`sw/link.ld`, `sw/crt0.S`).
+
+## Memory system of the SoC
+
+`soc_top` ([modules/soc_top.md](modules/soc_top.md), [ADR 022](adr/022-cache-hierarchy-and-coherence.md),
+[ADR 027](adr/027-l2-banks-way-masks-io-port.md)):
+
+- **What is cached**: addresses from `0x8000_0000` (RAM). Everything below goes through the uncached path in
+  order, one access at a time; an atomic there is a plain access (to be an access fault with the PMA of step 7).
+- **Caches**: per hart an L1I (16 KiB, 4 ways, not coherent: `FENCE.I` after writing code) and an L1D (16 KiB,
+  4 ways, write-back, MSI); one shared inclusive L2 (256 KiB, 8 ways) in `NBANKS` banks, line `l` in bank
+  `l % NBANKS`. Lines are 64 bytes.
+- **Coherence and ordering**: the L1Ds are kept coherent by the directory of the line's bank; a hart's accesses
+  complete in program order (the L1D blocks), so `FENCE` orders nothing beyond that today. LR/SC and the AMOs
+  run in the L1D on a line in M, an AMO to another line in its bank ([ADR 026](adr/026-atomics-in-the-l1d.md));
+  one reservation per agent, a whole line.
+- **I/O-coherent ports** (`NDMA`, for the GPU and DMA): `ReadOnce`, `WriteOnce` (byte strobes), `Atomic` (every
+  AMO, LR, SC) on whole 64-byte lines, up to 8 in flight, with an allocation hint. They see the harts' latest
+  data and remove stale copies; a `WriteAck` means visible to every later request of every agent.
+- **L2 control block** (`0x0300_1000`): the way mask of every agent (reset: all ways; a cache cannot get zero;
+  an I/O agent with zero allocates nothing), every bank's counters (`0x400 + 8·(16·b + k)`), the geometry
+  (`0x800`). [modules/l2_ctrl.md](modules/l2_ctrl.md) has the map.
 
 ## Ports
 
@@ -154,7 +176,7 @@ until place-and-route on the FPGA.
 ## Not implemented
 
 Planned ([ADR 019](adr/019-soc-architecture.md)): the PLIC (external interrupts now come straight from the harness), the C,
-Zba, Zbb, Zicbom and Zicboz extensions, user mode and PMP, write-back L1 caches with a coherent L2
-(MSI), the SoC bus, the GPU, the out-of-order cores Spica and Naos (F and D for Naos are to be
+Zba, Zbb, Zicbom and Zicboz extensions, user mode and PMP, the PMA checks and the SoC bus (AXI4 to memory,
+AXI-Lite to the devices), the power controller, the GPU, the out-of-order cores Spica and Naos (F and D for Naos are to be
 evaluated). In the reserve: the vector unit, supervisor mode and virtual memory (Linux), a debug
 module. Not planned: misaligned access in hardware.

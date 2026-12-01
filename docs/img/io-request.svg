@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 600" width="980" height="600" font-family="DejaVu Sans, sans-serif" font-size="12">
+<rect width="980" height="600" fill="#ffffff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#444"/></marker></defs>
+<text x="490" y="26" text-anchor="middle" font-size="16" font-weight="bold" fill="#222">An I/O-coherent request in its L2 bank (ADR 027)</text>
+
+<!-- entry -->
+<rect x="300" y="46" width="380" height="50" rx="8" fill="#fdecec" stroke="#b03a3a" stroke-width="1.5"/>
+<text x="490" y="66" text-anchor="middle" font-weight="bold">ReadOnce / WriteOnce / Atomic taken</text>
+<text x="490" y="84" text-anchor="middle" font-size="10.5" fill="#555">waits while its line is busy in the bank (one transaction per line)</text>
+
+<!-- three cases -->
+<line x1="400" y1="96" x2="150" y2="128" stroke="#444" stroke-width="1.5" marker-end="url(#a)"/>
+<line x1="490" y1="96" x2="490" y2="128" stroke="#444" stroke-width="1.5" marker-end="url(#a)"/>
+<line x1="580" y1="96" x2="830" y2="128" stroke="#444" stroke-width="1.5" marker-end="url(#a)"/>
+
+<rect x="20" y="130" width="280" height="44" rx="6" fill="#e8f4f1" stroke="#237f7a" stroke-width="1.5"/>
+<text x="160" y="149" text-anchor="middle" font-weight="bold">hit: the line is in the L2</text>
+<text x="160" y="165" text-anchor="middle" font-size="10.5" fill="#555">(whatever the alloc hint)</text>
+<rect x="350" y="130" width="280" height="44" rx="6" fill="#eaf1fb" stroke="#12305e" stroke-width="1.5"/>
+<text x="490" y="149" text-anchor="middle" font-weight="bold">miss, alloc = 1, mask ≠ 0</text>
+<text x="490" y="165" text-anchor="middle" font-size="10.5" fill="#555">allocate, as a cache's miss</text>
+<rect x="680" y="130" width="280" height="44" rx="6" fill="#fbf4e8" stroke="#c9801f" stroke-width="1.5"/>
+<text x="820" y="149" text-anchor="middle" font-weight="bold">miss, alloc = 0 or mask = 0</text>
+<text x="820" y="165" text-anchor="middle" font-size="10.5" fill="#555">no allocation: no L1 holds it either</text>
+
+<!-- hit column -->
+<g font-size="11">
+<rect x="40" y="196" width="240" height="40" rx="4" fill="#fff" stroke="#777"/>
+<text x="160" y="213" text-anchor="middle" font-weight="bold">DIR: which snoops</text>
+<text x="160" y="228" text-anchor="middle" font-size="10">read: Downgrade M; write: Recall M, Inv S</text>
+<rect x="40" y="250" width="240" height="40" rx="4" fill="#fff" stroke="#777"/>
+<text x="160" y="267" text-anchor="middle" font-weight="bold">SNP: wait for the answers</text>
+<text x="160" y="282" text-anchor="middle" font-size="10">the L1Ds answer: InvAck, SnpData</text>
+<rect x="40" y="304" width="240" height="40" rx="4" fill="#fff" stroke="#777"/>
+<text x="160" y="321" text-anchor="middle" font-weight="bold">EXEC: sram read / merge / AMO</text>
+<text x="160" y="336" text-anchor="middle" font-size="10">the line is I in every L1 after a write</text>
+<rect x="40" y="358" width="240" height="34" rx="4" fill="#f3eefb" stroke="#7d4fc0"/>
+<text x="160" y="380" text-anchor="middle" font-weight="bold" fill="#7d4fc0">GNT: data / WriteAck / old word</text>
+</g>
+<line x1="160" y1="174" x2="160" y2="194" stroke="#444" marker-end="url(#a)"/>
+<line x1="160" y1="236" x2="160" y2="248" stroke="#444" marker-end="url(#a)"/>
+<line x1="160" y1="290" x2="160" y2="302" stroke="#444" marker-end="url(#a)"/>
+<line x1="160" y1="344" x2="160" y2="356" stroke="#444" marker-end="url(#a)"/>
+<text x="160" y="410" text-anchor="middle" font-size="10.5" fill="#237f7a">one request per 3–4 cycles per bank</text>
+<text x="160" y="425" text-anchor="middle" font-size="10.5" fill="#237f7a">(measured: 0.25 lines/cycle for ReadOnce hits)</text>
+
+<!-- alloc column -->
+<g font-size="11">
+<rect x="370" y="196" width="240" height="40" rx="4" fill="#fff" stroke="#777"/>
+<text x="490" y="213" text-anchor="middle" font-weight="bold">victim among the agent's ways</text>
+<text x="490" y="228" text-anchor="middle" font-size="10">back-invalidate, write back if dirty</text>
+<rect x="370" y="250" width="240" height="40" rx="4" fill="#fff" stroke="#777"/>
+<text x="490" y="267" text-anchor="middle" font-weight="bold">FILL: read the line into the way</text>
+<text x="490" y="282" text-anchor="middle" font-size="10">memory taken round robin</text>
+</g>
+<line x1="490" y1="174" x2="490" y2="194" stroke="#444" marker-end="url(#a)"/>
+<line x1="490" y1="236" x2="490" y2="248" stroke="#444" marker-end="url(#a)"/>
+<path d="M 490 290 L 490 300 L 300 300 L 282 316" fill="none" stroke="#444" stroke-width="1.2" marker-end="url(#a)"/>
+<text x="400" y="318" text-anchor="middle" font-size="10" fill="#555">then as a hit (DIR, EXEC, GNT)</text>
+
+<!-- no-allocation column -->
+<g font-size="11">
+<rect x="700" y="196" width="240" height="40" rx="4" fill="#fff" stroke="#777"/>
+<text x="820" y="213" text-anchor="middle" font-weight="bold">FILL: read the line into the entry</text>
+<text x="820" y="228" text-anchor="middle" font-size="10">(a whole-line WriteOnce skips it)</text>
+<rect x="700" y="250" width="240" height="40" rx="4" fill="#f3eefb" stroke="#7d4fc0"/>
+<text x="820" y="267" text-anchor="middle" font-weight="bold" fill="#7d4fc0">GNT at once</text>
+<text x="820" y="282" text-anchor="middle" font-size="10">ReadOnce, LR: done here</text>
+<rect x="700" y="304" width="240" height="40" rx="4" fill="#fff" stroke="#777"/>
+<text x="820" y="321" text-anchor="middle" font-weight="bold">merge the write into the line</text>
+<text x="820" y="336" text-anchor="middle" font-size="10">WriteOnce by strobe, AMO result, SC</text>
+<rect x="700" y="358" width="240" height="40" rx="4" fill="#fff" stroke="#777"/>
+<text x="820" y="375" text-anchor="middle" font-weight="bold">NAW: write the line to memory</text>
+<text x="820" y="390" text-anchor="middle" font-size="10">the line stays busy until memory acks</text>
+</g>
+<line x1="820" y1="174" x2="820" y2="194" stroke="#444" marker-end="url(#a)"/>
+<line x1="820" y1="236" x2="820" y2="248" stroke="#444" marker-end="url(#a)"/>
+<line x1="820" y1="290" x2="820" y2="302" stroke="#444" marker-end="url(#a)"/>
+<line x1="820" y1="344" x2="820" y2="356" stroke="#444" marker-end="url(#a)"/>
+<text x="820" y="418" text-anchor="middle" font-size="10.5" fill="#c9801f">the L2 keeps the CPUs' lines: streaming 64 lines</text>
+<text x="820" y="433" text-anchor="middle" font-size="10.5" fill="#c9801f">cost two L1Ds 0 re-reads (15 with allocation)</text>
+
+<!-- reservations across banks -->
+<rect x="20" y="452" width="940" height="138" rx="8" fill="#ffffff" stroke="#b03a3a" stroke-width="1.5"/>
+<text x="490" y="472" text-anchor="middle" font-weight="bold" fill="#b03a3a">One LR/SC reservation per agent, though its lines live in different banks</text>
+<g font-size="11">
+<text x="40" y="496" font-weight="bold">cycle</text>
+<text x="140" y="496" font-weight="bold">bank 0 (line A)</text>
+<text x="420" y="496" font-weight="bold">bank 1 (line B)</text>
+<text x="700" y="496" font-weight="bold">result</text>
+<text x="40" y="516">t0</text><text x="140" y="516">LR A: reservation = A</text><text x="420" y="516">—</text><text x="700" y="516">resv_drop to the other banks</text>
+<text x="40" y="534">t1</text><text x="140" y="534">—</text><text x="420" y="534">LR B: reservation = B</text><text x="700" y="534">resv_drop → kill in bank 0 at t2</text>
+<text x="40" y="552">t2</text><text x="140" y="552">kill: A dropped</text><text x="420" y="552">—</text><text x="700" y="552">an SC to A from now on fails</text>
+<text x="40" y="570">t3</text><text x="140" y="570">SC A: fails (checked now,</text><text x="420" y="570">—</text><text x="700" y="570">no write; any snoops it already</text>
+<text x="140" y="584">not when its snoops were decided)</text><text x="700" y="584">sent still count in the directory</text>
+</g>
+</svg>

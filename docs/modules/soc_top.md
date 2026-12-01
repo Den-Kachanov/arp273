@@ -6,33 +6,53 @@ Plan of the whole SoC: [ADR 019](../adr/019-soc-architecture.md). Caches and coh
 ## `soc_top` (`rtl/soc/soc_top.sv`): with caches
 
 ```
- core h ── l1i (agent 2h+1, REQ/GNT) ──┐
- core h ── l1d (agent 2h)  ────────────┼── xbar ── l2_bank (home) ── mem_l_* (64-byte lines)
+ core h ── l1i (agent 2h+1, REQ/GNT) ──┐            ┌─ l2_bank 0 ─┐
+ core h ── l1d (agent 2h)  ────────────┼── xbar ────┤     ...     ├── line_arb ── mem_l_* (64-byte lines)
+ dma d  (agent 2 NHARTS + d, REQ/GNT) ─┘            └─ l2_bank B ─┘
                 └─ io (below 0x8000_0000) ── rr_arbiter ─┬─ 0x0200_xxxx: clint ── msip, mtip
+                                                          ├─ 0x0300_1xxx: l2_ctrl ── way masks, counters
                                                           └─ otherwise:   io_* (UART, devices)
 ```
+
+![soc_top memory system](../img/l2-banks-io.svg)
+
+Line `l` lives in bank `l % NBANKS` (its home); each bank holds `L2_BYTES / NBANKS`. The banks' memory ports
+are merged by [`line_arb`](xbar.md#line-arbiter-rtlcacheline_arbsv) until step 7 gives each bank an AXI port.
+An agent has one LR/SC reservation across all banks ([l2_bank](l2_bank.md#requests)). The
+[L2 control block](l2_ctrl.md) holds the way mask of every agent and shows every bank's counters.
+
+**I/O-coherent ports** (`NDMA`, for the GPU and DMA engines): `REQ` and `GNT` only, `soc_pkg::req_t` /
+`gnt_t` flattened (port `d` in `[d*REQ_W +: REQ_W]`). An I/O agent holds no line, so it gets no snoop and sends
+no response; it may send `ReadOnce`, `WriteOnce` (any strobes) and `Atomic` (every AMO, LR, SC), with up to 8
+requests in flight (one `txn` each), and set `alloc` to 0 for data it will not reuse (or get a zero way mask).
+The `src` of a request is set by `soc_top` to the port's agent id. Ordering rule for the GPU: a `WriteAck` means
+the write is visible to every later request of every agent; requests in flight to different lines may finish in
+any order.
 
 | Port | Direction | Description |
 |---|---|---|
 | `clk_i`, `rst_ni`, `tick_i` | input | Clock, reset, `mtime` increment |
 | `mem_l_req_*`, `mem_l_rsp_*` | | The L2 bank's line port: one 64-byte line per request; a write answers with an empty response |
 | `io_req_*`, `io_rsp_*` | | Plain loads and stores of the uncached addresses (the core protocol), in order |
+| `dma_req_*`, `dma_gnt_*` | | The I/O-coherent ports (`NDMA`; one unused port when 0) |
 | `irq_meip_i` | input | External interrupt of every hart |
 | `trap_o`, `commit_*`, `perf_cycles_o`, `perf_instret_o` | output | As in `soc_flat`: hart h in bits `[h*W +: W]` |
-| `perf_l1i_o`, `perf_l1d_o`, `perf_l2_o` | output | The cache counters (`soc_pkg::l1_perf_t` per hart, `l2_perf_t`) |
+| `perf_l1i_o`, `perf_l1d_o`, `perf_l2_o` | output | The cache counters (`soc_pkg::l1_perf_t` per hart; `l2_perf_t`, the sum over the banks) |
 
 | Parameter | Default | Meaning |
 |---|---|---|
 | `NHARTS`, `RESET_PC`, `DEBUG`, `MUL_BITS`, `BP` | 1, `0x8000_0000`, 1, 4, 0 | As in `soc_flat` |
 | `L1I_BYTES`, `L1D_BYTES`, `L1_WAYS` | 16 KiB, 16 KiB, 4 | The L1s of every hart (`docs/results/cachesim.json`) |
-| `L2_BYTES`, `L2_WAYS` | 256 KiB, 8 | The one L2 bank (step 4.3 adds banks) |
+| `L2_BYTES`, `L2_WAYS` | 256 KiB, 8 | The L2: all banks together, ways of a bank |
+| `NBANKS` | 1 | L2 banks, a power of two (`make ... NBANKS=2`) |
+| `NDMA` | 0 | I/O-coherent ports |
 
 Harness: `tb/soc/main.cpp` (line memory with `MEM_STALL`, `MEM_LAT`; UART on the uncached port; prints the
 cache counters). `make ... CORE=soc` runs it with one hart (`sim`, `compare`, `regress`, `fuzz`,
 `riscv-tests`, `coremark`, `bench`); `make smp` and `make litmus` with `NHARTS` harts (2 or 4; `SOC=flat`
 runs the same programs on `soc_flat`). A run ends on a committed store to `tohost` (the commit trace): the
-line may stay in the L1D. Atomics and LR/SC of `soc_top` run in the home ([l2_bank](l2_bank.md));
-`amo_unit` is used only by `soc_flat`.
+line may stay in the L1D. Atomics and LR/SC of the harts run in their L1Ds, an AMO to a line not held in M in
+the home ([ADR 026](../adr/026-atomics-in-the-l1d.md)); `amo_unit` is used only by `soc_flat`.
 
 **Measured** (2026-11-29, `docs/results/soc-caches.json`, one Sol 2 hart): CoreMark/MHz 1.950 with the
 caches and a memory answering in the next cycle, against 1.961 for the core on a one-cycle BRAM; with 20 extra
@@ -45,7 +65,10 @@ harts (2026-11-30, key `smp` of the same file, atomics as of [ADR 026](../adr/02
 with a memory answering in the next cycle, 4 harts contending with LR/SC need 600 191 cycles against 720 227
 for `soc_flat`; a spinlock with `amoswap` and shared AMO counters (`counter.c`) still costs about twice the
 cycles of `soc_flat` (the contended line moves between the L1Ds); with 20 memory cycles per response the
-cached SoC needs 8.5–25 times fewer cycles.
+cached SoC needs 8.5–25 times fewer cycles. Two L2 banks (2026-12-01, key `banks`, [ADR 027](../adr/027-l2-banks-way-masks-io-port.md))
+change these programs by less than 0.4 % (they contend on a few lines, not on a bank); CoreMark/MHz stays
+1.960. The I/O port: 0.25 lines per cycle per bank for `ReadOnce` hits, twice that with two banks (key
+`io_port`).
 
 Testing:
 - `tb/unit/test_soc_cached.py`, small caches (L1 1 KiB, L2 2 KiB), one hart: stores, loads, an AMO, FENCE.I
@@ -54,10 +77,15 @@ Testing:
   store, wake-up from WFI by `msip` and `mtimecmp`) through the caches, and a snoop to a hart sleeping in
   WFI: hart 1 holds a line in M and waits in WFI, hart 0 reads the line and gets hart 1's data while hart 1
   is still asleep (its L1D answers the `Downgrade` without the core).
-- `tb/unit/test_coherence.py`: the random coherence tester on 2, 3 and 4 L1Ds with the crossbar and an L2
-  bank ([l2_bank](l2_bank.md#testing)).
+- `tb/unit/test_coherence.py`: the random coherence tester on 2, 3 and 4 L1Ds and 0, 1 or 2 I/O agents with
+  the crossbar and 1, 2 or 4 L2 banks; `tb/unit/test_io_port.py`: races of I/O agents with the L1Ds
+  ([l2_bank](l2_bank.md#testing)).
+- In `test_soc_cached.py` (built with one I/O port): a program reads and sets the [L2 control
+  block](l2_ctrl.md); a hart and the I/O port pass data both ways (a `WriteOnce` reaches a hart spinning on the
+  line in its L1D, the hart's store reaches a `ReadOnce`, an AMO of the port is seen by the hart).
+- `make regress CORE=soc NBANKS=2`, `make coremark CORE=soc NBANKS=2`.
 - `make smp` (2 and 4 harts), `make litmus` (below).
-- Mutation check `scripts/mutants/soc_top.py`, 5 mutants, all caught. The units: [l1i](l1i.md),
+- Mutation check `scripts/mutants/soc_top.py`, 8 mutants, all caught. The units: [l1i](l1i.md),
   [l1d](l1d.md), [xbar](xbar.md), [l2_bank](l2_bank.md).
 
 **Litmus tests** (`sw/litmus`, `make litmus NHARTS=2|4 ITER=1000`): MP, SB and LB without fences (forbidden

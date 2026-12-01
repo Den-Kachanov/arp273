@@ -23,7 +23,7 @@ Four independent views of the same design. A bug has to get past all of them:
 
 | Method | What it shows | Command | CI |
 |---|---|---|---|
-| Unit tests, 18 files, 132 tests, XLEN = 64 and 32; the multiplier for `MUL_BITS` 1, 4, 8; the core as Sol 1 and Sol 2 | Each module meets its interface description | `make unit` | yes |
+| Unit tests, 31 files, 128 builds (pytest items, each running several cocotb tests), XLEN = 64 and 32; the multiplier for `MUL_BITS` 1, 4, 8; the core as Sol 1 and Sol 2 | Each module meets its interface description | `make unit` | yes |
 | Pipeline hazard tests (`test_pipeline.py`) | Forwarding, load-use, branches, flushes, M unit in the pipeline, branch prediction (exact flush counts, targets that change in the low or only in the upper bits, returns to several sites); exact cycle counts on a BRAM, identical traces on three randomly stalling memories | `make unit T=pipeline` | yes |
 | CSR and exception tests (`test_csr.py`) | Every exception cause with `mepc` and `mtval`, CSR read-modify-write, `mstatus` through trap and MRET, FENCE.I, abort of the divider; a stale BTB entry after FENCE.I, an exception on the predicted path, a branch dropped by FENCE.I | `make unit T=csr` | yes |
 | Spike comparison, C programs (`sw/*.c`, 5 programs; `sw/a/*.c`, programs with atomics, pipelined core only) | Both cores retire exactly what Spike retires | `make regress`, `make regress CORE=pipe` | yes |
@@ -33,7 +33,7 @@ Four independent views of the same design. A bug has to get past all of them:
 | `riscv-tests` `rv64ui-p`, `rv64um-p`, `rv64ua-p`, `rv64mi-p` | Compliance of RV64I, M, A, and machine mode (CSRs, exceptions, misaligned access; `rv64mi` 14 of 17, the other three need features not built yet, [ADR 020](adr/020-interrupts.md)) | `make riscv-tests` | yes, also with `MEM_STALL=0.3` |
 | Benchmarks (`make bench`): CoreMark, 9 riscv-tests benchmarks, 19 Embench-IoT programs (8 of the 29 in soft-float) | Every program checks its own result; a wrong result fails | `make bench` | yes, the 21 integer ones |
 | Programs for several harts (`sw/smp/*.c`) on the SoC with caches (2 and 4 harts) and on `soc_flat` | No lost update (AMO, LR/SC, spinlock, 4 harts contending with LR/SC), interrupts between harts; a race-free program matches Spike hart by hart | `make smp NHARTS=2\|4`, `SOC=flat` | no |
-| Random coherence tester (`test_coherence.py`, `tb/rtl/coh_tb.sv`) | 2, 3 and 4 L1Ds, the crossbar and an L2 bank under random loads, stores of every size, AMOs and LR/SC on 4 hot and 32 cold lines: every request checked against a shadow memory in the cycle it takes effect, every response against what its request saw, SWMR every cycle, the directory against the L1Ds at the end, a watchdog; directed races (PutM crossing a Recall, false sharing next to an LR/SC lock, reservations) | `make unit T=coherence` (`COH_SEEDS=1-20 COH_OPS=20000` for the long run) | yes |
+| Random coherence tester (`test_coherence.py`, `tb/rtl/coh_tb.sv`) | 2, 3 and 4 L1Ds, 0, 1 or 2 I/O-coherent agents (`ReadOnce`, `WriteOnce`, `Atomic`, with and without allocation), the crossbar and 1, 2 or 4 L2 banks under random loads, stores of every size, AMOs and LR/SC on 4 hot and 32 cold lines: every request checked against a shadow memory in the cycle it takes effect, every response against what its request saw, SWMR every cycle, the directory against the L1Ds at the end, a watchdog; directed races (PutM crossing a Recall, false sharing next to an LR/SC lock, reservations; in `test_io_port.py` the I/O agents against the L1Ds, and the I/O port's throughput with a bound on the worst latency) | `make unit T=coherence`, `make unit T=io_port` (`COH_SEEDS=1-20 COH_OPS=20000` for the long run) | yes |
 | Litmus tests (`sw/litmus`) | No forbidden outcome of MP, SB, LB, IRIW, CoRR and MP over an interrupt in 1000 rounds; values seen across a barrier | `make litmus NHARTS=2\|4` | no |
 | Programs with interrupts (`sw/irq/*.c`) | Timer and software interrupts and WFI in C; self-checking, because where an interrupt lands depends on the clock | `make irq` | no (to be added) |
 | Release build check | The release build (`DEBUG = 0`) behaves like the debug build: same exit code, cycles and retired instructions | `make release-check` | yes |
@@ -60,7 +60,8 @@ timing-dependent values: none of the compared programs uses them.
 | M extension, results and latency, `MUL_BITS` 1, 4, 8 | `test_muldiv` (independent Python model `mext.py`) | C + random | `rv64um` | `muldiv` |
 | Pipeline hazards and stalls | `test_pipeline` | C + random, stalling memory | all | `core_pipe` |
 | Several harts: arbitration, atomics and reservations across harts, CLINT per hart | `test_rr_arbiter`, `test_amo_unit` (random, against a model), `test_soc`, `test_soc_cached` | `sw/smp/*.c` | — | `rr_arbiter`, `amo_unit`, `soc_top` |
-| Caches and coherence: L1I, L1D, L2 home, crossbar, MSI across agents, inclusion, atomics in the home | `test_l1i`, `test_l1d`, `test_l2_bank`, `test_xbar`, `test_coherence` (SWMR, directory, shadow memory), `test_soc_cached` | every program with `CORE=soc`; `sw/smp/*.c` on 2 and 4 harts; litmus | all with `CORE=soc` | `l1i`, `l1d`, `l2_bank`, `xbar`, `xbar_route`, `sram`, `soc_top` |
+| Caches and coherence: L1I, L1D, L2 home, crossbar, MSI across agents, inclusion, atomics in the L1D and the home | `test_l1i`, `test_l1d`, `test_l2_bank`, `test_xbar`, `test_coherence` (SWMR, directory, shadow memory), `test_soc_cached` | every program with `CORE=soc`; `sw/smp/*.c` on 2 and 4 harts; litmus | all with `CORE=soc` | `l1i`, `l1d`, `l2_bank`, `xbar`, `xbar_route`, `sram`, `soc_top` |
+| L2 banks, way masks, requests without allocation, the I/O-coherent port, one reservation across banks | `test_line_arb`, `test_l2_ctrl`, `test_l2_bank`, `test_io_port`, `test_coherence` (1, 2, 4 banks, I/O agents), `test_soc_cached` (the L2 control block and the I/O port from a program) | `make regress CORE=soc NBANKS=2`, `make smp NHARTS=4 NBANKS=2` | `make coremark CORE=soc NBANKS=2` | `line_arb`, `l2_ctrl`, `l2_bank`, `soc_top` |
 | Interrupts and WFI: precision, priority, masking, not replacing a memory access | `test_irq` (precision checked on five memory models), `test_clint` | `sw/irq/timer.c` | `rv64mi` | `core_pipe`, `csr`, `clint` |
 | A extension: AMOs, LR/SC, lanes, misaligned atomics; `mhartid` | `test_atomic`, `test_decoder` | `sw/a/atomic.c`, stalling memory | `rv64ua` | `decoder`, `core_pipe`, `csr` |
 | Branch prediction (BHT, BTB, return stack, checks in EX) | `test_bpred`, `test_pipeline`, `test_csr` | C + random, stalling memory | all | `bpred`, `core_pipe` |
@@ -81,7 +82,8 @@ Runs of 2026-11-25; `core_pipe`, `muldiv` and `bpred` again on 2026-11-26 with S
 extension and the interrupts: `clint`, `decoder` and `csr` in full, the 22 new or changed mutants of `core_pipe`
 (`--only`). The caches (plan 4.1) on 2026-11-29; `l1d`, `l2_bank` and `soc_top` again on 2026-11-30 with the
 coherence tester and two harts, `perf_counters` and the new `csr` mutants with the writable counters
-(ADR 024):
+(ADR 024); `l2_bank`, `soc_top`, `line_arb` and `l2_ctrl` on 2026-12-01 with the banks and the I/O port
+(plan 4.3, ADR 027):
 
 | Module | Mutants | Killed | Equivalent |
 |---|---|---|---|
@@ -97,18 +99,20 @@ coherence tester and two harts, `perf_counters` and the new `csr` mutants with t
 | `imm_gen` | 14 | 14 | 0 |
 | `l1d` | 38 | 38 | 0 |
 | `l1i` | 8 | 7 | 1 |
-| `l2_bank` | 20 | 20 | 0 |
+| `l2_bank` | 31 | 31 | 0 |
+| `l2_ctrl` | 8 | 8 | 0 |
+| `line_arb` | 7 | 7 | 0 |
 | `lsu` | 11 | 11 | 0 |
 | `muldiv` | 43 | 43 | 0 |
 | `perf_counters` | 12 | 12 | 0 |
 | `regfile` | 12 | 11 | 1 |
 | `rr_arbiter` | 10 | 9 | 1 |
 | `soc_flat` | 7 | 7 | 0 |
-| `soc_top` | 5 | 5 | 0 |
+| `soc_top` | 8 | 8 | 0 |
 | `sram` | 6 | 6 | 0 |
 | `xbar` | 4 | 4 | 0 |
 | `xbar_route` | 6 | 6 | 0 |
-| **Total** | **447** | **441** | **6** |
+| **Total** | **476** | **470** | **6** |
 
 No mutant survives. Mutants that survived when they were first written were never accepted as they were.
 Each one either led to a new test (for example a store sent right after MRET, two writes to one register

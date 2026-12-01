@@ -30,7 +30,19 @@
 //              else nothing and answers 1 at the byte of offset
 //   Offline    drops the agent's reservation; Online: nothing. Both only answer.
 // Reservations (LR/SC): one per agent, a line; cleared for the other agents by GetM, WriteOnce, a successful
-// SC and an atomic to that line; the agent's own accesses never clear it, its SC and Offline do.
+// SC and an atomic to that line; the agent's own accesses never clear it, its SC and Offline do. With several
+// banks an agent still has one reservation: when this bank sets one by an LR or ends one by an SC or Offline
+// it says so on resv_drop_o (one cycle later), and every other bank drops that agent's reservation on
+// resv_kill_i (an SC in the cycle the kill arrives fails).
+//
+// Way masks (plan 4.3): an agent allocates only in the ways of its mask (way_mask_i, from the L2 control
+// block). A ReadOnce, WriteOnce or Atomic that misses with alloc = 0, or from an agent whose mask is zero,
+// allocates nothing (no line of the L2 holds it, so by inclusion no L1 does and no snoop is needed): the line
+// is read from memory into the entry (FILL), the answer is sent from there, and a write (WriteOnce, an AMO,
+// a successful SC) is merged into it and written back (NAW); a whole-line WriteOnce is written without the
+// read. The answer goes before the write; the entry holds the line until memory has the write, so every
+// later request to the line sees it. A GetS or GetM from an agent with a zero mask (the control block does
+// not allow it for a cache) may use every way.
 module l2_bank #(
 	parameter int BANK_ID = 0,
 	parameter int NBANKS  = 1,
@@ -63,6 +75,13 @@ module l2_bank #(
 	input  logic                 mem_rsp_valid_i,
 	input  logic [soc_pkg::LINE_BITS-1:0] mem_rsp_data_i,
 
+	// the ways each agent may allocate in: agent a's mask in [a*WAYS +: WAYS]
+	input  logic [NAGENTS*WAYS-1:0]       way_mask_i,
+	// one reservation per agent across the banks: this bank's LR/SC/Offline of agent a (registered), and the
+	// same from the other banks
+	output logic [NAGENTS-1:0]            resv_drop_o,
+	input  logic [NAGENTS-1:0]            resv_kill_i,
+
 	output soc_pkg::l2_perf_t             perf_o
 );
 
@@ -85,7 +104,7 @@ module l2_bank #(
 	end
 
 	typedef enum logic [1:0] { D_I, D_S, D_M } dstate_e;
-	typedef enum logic [3:0] { PH_VSNP, PH_WB, PH_WBW, PH_FILL, PH_FILLW, PH_DIR, PH_SNP, PH_EXEC } phase_e;
+	typedef enum logic [3:0] { PH_VSNP, PH_WB, PH_WBW, PH_FILL, PH_FILLW, PH_DIR, PH_SNP, PH_EXEC, PH_NAW } phase_e;
 	typedef enum logic [1:0] { C_IDLE, C_USE_EXEC, C_USE_WB } ctl_e;
 
 	// ---------------------------------------------------------------- address split
@@ -106,6 +125,13 @@ module l2_bank #(
 	function automatic logic [NAGENTS-1:0] onehot(input logic [soc_pkg::AGENT_W-1:0] a);
 		onehot = NAGENTS'(1) << a;
 	endfunction
+	// the bytes of `nw` selected by strb over `old`
+	function automatic logic [soc_pkg::LINE_BITS-1:0] merge(input logic [soc_pkg::LINE_BITS-1:0] old,
+	                                                        input logic [soc_pkg::LINE_BITS-1:0] nw,
+	                                                        input logic [soc_pkg::LINE_BYTES-1:0] strb);
+		for (int b = 0; b < soc_pkg::LINE_BYTES; b++)
+			merge[8*b +: 8] = strb[b] ? nw[8*b +: 8] : old[8*b +: 8];
+	endfunction
 
 	// ---------------------------------------------------------------- tags, directory, replacement
 	logic [NL-1:0]           v_q;                             // line valid
@@ -117,6 +143,7 @@ module l2_bank #(
 	logic [WAYS-2:0]         plru_q [SETS];
 
 	logic [NAGENTS-1:0]      resv_v_q;
+	logic [NAGENTS-1:0]      resv_drop_q;
 	logic [soc_pkg::LA_W-1:0]         resv_l_q [NAGENTS];
 
 	// tree pseudo-LRU: node n has children 2n+1 (bit 0) and 2n+2 (bit 1); a bit points to the older half
@@ -153,6 +180,8 @@ module l2_bank #(
 	logic [IDX_W-1:0]        t_idx_q   [TT];                  // set and way
 	logic [TT-1:0]           t_hasway_q;                      // the entry holds a way of the bank
 	logic [TT-1:0]           t_scok_q;
+	logic [TT-1:0]           t_na_q;                          // no allocation: the line lives in the entry
+	logic [TT-1:0]           t_owe_q;                         // NAW: the answer is still to be sent
 	soc_pkg::snp_op_e                 t_snp_q   [TT];
 	logic [NAGENTS-1:0]      t_send_q  [TT];
 	logic [NAGENTS-1:0]      t_wait_q  [TT];
@@ -165,6 +194,7 @@ module l2_bank #(
 	logic [soc_pkg::LA_W-1:0]         mem_line_q;
 	logic [soc_pkg::LINE_BITS-1:0]    mem_data_q, fill_q;
 	logic [TW-1:0]           mem_e_q;
+	logic [TW-1:0]           mptr_q;                          // the entry first in line for the memory
 	ctl_e                    ctl_q;
 	logic [TW-1:0]           ctl_e_q;
 	soc_pkg::l2_perf_t                perf_q;
@@ -179,12 +209,7 @@ module l2_bank #(
 	assign mem_req_data_o  = mem_data_q;
 	assign perf_o          = perf_q;
 	assign rsp_ready_o     = 1'b1;
-
-	// the allocation hint is used from step 4.3 (way masks); until then every line is allocated
-	/* verilator lint_off UNUSEDSIGNAL */
-	logic unused_alloc;
-	assign unused_alloc = req_i.alloc;
-	/* verilator lint_on UNUSEDSIGNAL */
+	assign resv_drop_o     = resv_drop_q;
 
 	logic gnt_free, snp_free;
 	assign gnt_free = ~gnt_valid_q | gnt_ready_i;
@@ -209,7 +234,8 @@ module l2_bank #(
 	logic [SET_W-1:0]  r_set;
 	logic [TAG_W-1:0]  r_tag;
 	logic [WAYS-1:0]   r_hitv, r_busyw;
-	logic              r_hit, r_lbusy, r_line_op, r_free, r_vic_ok;
+	logic              r_hit, r_lbusy, r_line_op, r_free, r_vic_ok, r_na, r_scok;
+	logic [WAYS-1:0]   r_mask, r_out;
 	logic [WAY_W-1:0]  r_hitway, r_vic;
 	logic [TW-1:0]     r_slot;
 	logic [IDX_W-1:0]  r_vidx;
@@ -217,6 +243,12 @@ module l2_bank #(
 	assign r_set     = set_of(req_i.line);
 	assign r_tag     = tag_of(req_i.line);
 	assign r_line_op = ~((req_i.op == soc_pkg::REQ_OFFLINE || req_i.op == soc_pkg::REQ_ONLINE));
+	assign r_mask    = way_mask_i[ai(req_i.src)*WAYS +: WAYS];
+	// a miss of an I/O request without allocation; ways outside the requester's mask are never victims
+	assign r_na  = (req_i.op == soc_pkg::REQ_READ_ONCE || req_i.op == soc_pkg::REQ_WRITE_ONCE ||
+	                req_i.op == soc_pkg::REQ_ATOMIC) && !r_hit && (!req_i.alloc || r_mask == '0);
+	assign r_out = (r_mask == '0) ? '0 : ~r_mask;
+	assign r_scok = resv_v_q[ai(req_i.src)] && resv_l_q[ai(req_i.src)] == req_i.line;
 
 	always_comb begin
 		r_hitv   = '0;
@@ -237,7 +269,8 @@ module l2_bank #(
 		for (int i = 0; i < TT; i++)
 			if (t_valid_q[i] && r_line_op &&
 			    (t_line_q[i] == req_i.line ||
-			     ((t_ph_q[i] == PH_VSNP || t_ph_q[i] == PH_WB || t_ph_q[i] == PH_WBW) && t_vline_q[i] == req_i.line)))
+			     (!t_na_q[i] && (t_ph_q[i] == PH_VSNP || t_ph_q[i] == PH_WB || t_ph_q[i] == PH_WBW) &&
+			      t_vline_q[i] == req_i.line)))
 				r_lbusy = 1'b1;
 		r_free = 1'b0;
 		r_slot = '0;
@@ -246,16 +279,17 @@ module l2_bank #(
 				r_free = 1'b1;
 				r_slot = TW'(i);
 			end
-		// victim: an invalid way, else the pseudo-LRU way, else any way without a transaction
+		// victim, among the requester's ways: an invalid way, else the pseudo-LRU way, else any way without a
+		// transaction
 		r_vic    = plru_victim(plru_q[r_set]);
-		r_vic_ok = ~r_busyw[r_vic];
+		r_vic_ok = ~r_busyw[r_vic] & ~r_out[r_vic];
 		for (int w = WAYS - 1; w >= 0; w--)
-			if (!r_busyw[w] && !r_vic_ok) begin
+			if (!r_busyw[w] && !r_out[w] && !r_vic_ok) begin
 				r_vic    = WAY_W'(w);
 				r_vic_ok = 1'b1;
 			end
 		for (int w = WAYS - 1; w >= 0; w--)
-			if (!r_busyw[w] && !v_q[{r_set, WAY_W'(w)}]) begin
+			if (!r_busyw[w] && !r_out[w] && !v_q[{r_set, WAY_W'(w)}]) begin
 				r_vic    = WAY_W'(w);
 				r_vic_ok = 1'b1;
 			end
@@ -263,6 +297,14 @@ module l2_bank #(
 	assign r_vidx = {r_set, r_vic};
 
 	// ---------------------------------------------------------------- controller: which action this cycle
+	// an SC succeeds only if its agent still holds the reservation when the SC takes effect: an agent with
+	// several requests in flight (an I/O port) may have moved it to another line by an LR since DIR
+	logic [TT-1:0] sc_now;
+	always_comb
+		for (int i = 0; i < TT; i++)
+			sc_now[i] = t_scok_q[i] && resv_v_q[ai(t_src_q[i])] && resv_l_q[ai(t_src_q[i])] == t_line_q[i] &&
+			            !resv_kill_i[ai(t_src_q[i])];
+
 	logic          need_rd [TT];                              // EXEC of this entry reads the line first
 	logic          need_wr [TT];                              // EXEC of this entry writes the sram at once
 	always_comb begin
@@ -274,7 +316,7 @@ module l2_bank #(
 				soc_pkg::REQ_GETM:       need_rd[i] = ~(st_q[t_idx_q[i]] == D_S && sh_q[t_idx_q[i]][ai(t_src_q[i])]);
 				soc_pkg::REQ_ATOMIC:     begin
 					need_rd[i] = t_atop_q[i] != riscv_pkg::AMO_SC;
-					need_wr[i] = t_atop_q[i] == riscv_pkg::AMO_SC && t_scok_q[i];
+					need_wr[i] = t_atop_q[i] == riscv_pkg::AMO_SC && sc_now[i];
 				end
 				soc_pkg::REQ_WRITE_ONCE: need_wr[i] = 1'b1;
 				soc_pkg::REQ_PUTM:       need_wr[i] = t_hasway_q[i] && st_q[t_idx_q[i]] == D_M && own_q[t_idx_q[i]] == t_src_q[i];
@@ -283,17 +325,20 @@ module l2_bank #(
 		end
 	end
 
-	typedef enum logic [2:0] { A_NONE, A_FILL, A_DIR, A_EXEC, A_WB, A_MEMRD, A_ACCEPT } act_e;
+	typedef enum logic [2:0] { A_NONE, A_FILL, A_DIR, A_EXEC, A_WB, A_MEMRD, A_ACCEPT, A_NAWR } act_e;
 	act_e          act;
 	logic [TW-1:0] act_e_i;
 	logic          sram_free;
 	assign sram_free = ~rsp_wr;
 
+	int            mi;                                        // an entry index in the round robin below
 	always_comb begin
 		act     = A_NONE;
 		act_e_i = '0;
+		mi      = 0;
 		if (ctl_q == C_IDLE) begin
-			if (fill_pend_q && sram_free) begin
+			// a fill without allocation answers from fill_q instead of writing the sram
+			if (fill_pend_q && (t_na_q[mem_e_q] ? gnt_free : sram_free)) begin
 				act     = A_FILL;
 				act_e_i = mem_e_q;
 			end else begin
@@ -306,14 +351,22 @@ module l2_bank #(
 						end
 				// the memory is free only when its last answer has also been written (fill_pend_q): mem_e_q
 				// still names that entry until then
+				// the memory: a victim's write-back, a write without allocation or a fill, round robin over the
+				// entries from mptr_q (a fixed order let a busy low entry starve a high one: measured 1264 cycles)
 				if (act == A_NONE && !mem_busy_q && !fill_pend_q)
-					for (int i = TT - 1; i >= 0; i--)
-						if (t_valid_q[i] && t_ph_q[i] == PH_WB && sram_free) begin act = A_WB; act_e_i = TW'(i); end
-				if (act == A_NONE && !mem_busy_q && !fill_pend_q)
-					for (int i = TT - 1; i >= 0; i--)
-						if (t_valid_q[i] && t_ph_q[i] == PH_FILL) begin act = A_MEMRD; act_e_i = TW'(i); end
+					for (int k = TT - 1; k >= 0; k--) begin
+						mi = int'(mptr_q) + k;
+						if (mi >= TT) mi = mi - TT;
+						if (t_valid_q[mi] && t_ph_q[mi] == PH_WB && sram_free) begin
+							act = A_WB; act_e_i = TW'(mi);
+						end else if (t_valid_q[mi] && t_ph_q[mi] == PH_NAW && (!t_owe_q[mi] || gnt_free)) begin
+							act = A_NAWR; act_e_i = TW'(mi);
+						end else if (t_valid_q[mi] && t_ph_q[mi] == PH_FILL) begin
+							act = A_MEMRD; act_e_i = TW'(mi);
+						end
+					end
 				if (act == A_NONE && req_valid_i && r_free && !r_lbusy &&
-				    (!r_line_op || r_hit || (req_i.op == soc_pkg::REQ_PUTS || req_i.op == soc_pkg::REQ_PUTM) || r_vic_ok))
+				    (!r_line_op || r_hit || (req_i.op == soc_pkg::REQ_PUTS || req_i.op == soc_pkg::REQ_PUTM) || r_vic_ok || r_na))
 					act = A_ACCEPT;
 			end
 		end
@@ -368,16 +421,19 @@ module l2_bank #(
 
 	// the atomic of the entry in C_USE_EXEC on the line just read
 	logic [TW-1:0]         ue;
+	logic [soc_pkg::LINE_BITS-1:0] a_line;                   // the line the atomic reads
 	logic [2:0]            a_wi;
 	logic [2:0]            a_lane;
 	logic                  a_w;
 	logic [WORD-1:0]       a_old, a_opd, a_a, a_b, a_sa, a_sb, a_r;
-	assign ue     = ctl_e_q;
+	// the second cycle of an EXEC that read the sram, or a fill without allocation (only in C_IDLE)
+	assign ue     = (ctl_q == C_USE_EXEC) ? ctl_e_q : mem_e_q;
+	assign a_line = (ctl_q == C_USE_EXEC) ? s_rdata : fill_q;
 	assign a_wi   = t_off_q[ue][5:3];
 	assign a_lane = t_off_q[ue][2:0];
 	assign a_w    = (riscv_pkg::XLEN == 32) || a_lane[2] || !t_strb_q[ue][{a_wi, 3'd4}];
 	always_comb begin
-		a_old = s_rdata[a_wi * WORD +: WORD];
+		a_old = a_line[a_wi * WORD +: WORD];
 		a_opd = t_data_q[ue][a_wi * WORD +: WORD];
 		a_a   = a_old >> (8 * a_lane);
 		a_b   = a_opd >> (8 * a_lane);
@@ -402,6 +458,11 @@ module l2_bank #(
 			default:             a_r = a_a + a_b;
 		endcase
 	end
+	logic [soc_pkg::LINE_BITS-1:0] a_wline;                  // the result at its word, for a merge
+	always_comb begin
+		a_wline = '0;
+		a_wline[a_wi * WORD +: WORD] = a_r << (8 * a_lane);
+	end
 	logic is_amo_use;
 	assign is_amo_use = t_op_q[ue] == soc_pkg::REQ_ATOMIC && t_atop_q[ue] != riscv_pkg::AMO_LR;
 
@@ -421,11 +482,10 @@ module l2_bank #(
 			s_we    = 1'b1;
 			s_be    = t_strb_q[ue];
 			s_addr  = t_idx_q[ue];
-			s_wdata = '0;
-			s_wdata[a_wi * WORD +: WORD] = a_r << (8 * a_lane);
+			s_wdata = a_wline;
 		end else begin
 			unique case (act)
-				A_FILL: begin s_en = 1'b1; s_we = 1'b1; s_wdata = fill_q; end
+				A_FILL: begin s_en = ~t_na_q[act_e_i]; s_we = 1'b1; s_wdata = fill_q; end
 				A_WB:   s_en = 1'b1;
 				A_EXEC: begin
 					s_en = need_rd[act_e_i] | need_wr[act_e_i];
@@ -447,17 +507,23 @@ module l2_bank #(
 			for (int k = 0; k < NL; k++) st_q[k] <= D_I;
 			for (int s = 0; s < SETS; s++) plru_q[s] <= '0;
 			resv_v_q    <= '0;
+			resv_drop_q <= '0;
 			t_valid_q   <= '0;
 			snp_valid_q <= 1'b0;
 			gnt_valid_q <= 1'b0;
 			mem_valid_q <= 1'b0;
 			mem_busy_q  <= 1'b0;
 			fill_pend_q <= 1'b0;
+			mptr_q      <= '0;
 			ctl_q       <= C_IDLE;
 			perf_q      <= '0;
 		end else begin
 			if (gnt_valid_q && gnt_ready_i) gnt_valid_q <= 1'b0;
 			if (snp_valid_q && snp_ready_i) snp_valid_q <= 1'b0;
+			// another bank's LR, SC or Offline of an agent ended its reservation here; an LR of this bank in this
+			// cycle comes later and sets it again (below)
+			resv_v_q    <= resv_v_q & ~resv_kill_i;
+			resv_drop_q <= '0;
 
 			// RSP: the agent has answered; dirty data are in the sram this cycle
 			if (rsp_valid_i && rsp_hit) begin
@@ -492,15 +558,66 @@ module l2_bank #(
 			if (mem_valid_q && mem_req_ready_i) mem_valid_q <= 1'b0;
 			if (mem_rsp_valid_i && mem_busy_q) begin
 				mem_busy_q <= 1'b0;
-				if (t_ph_q[mem_e_q] == PH_WBW) t_ph_q[mem_e_q] <= PH_FILL;
+				if (t_ph_q[mem_e_q] == PH_WBW && t_na_q[mem_e_q]) t_valid_q[mem_e_q] <= 1'b0;   // NAW done
+				else if (t_ph_q[mem_e_q] == PH_WBW) t_ph_q[mem_e_q] <= PH_FILL;
 				else begin
 					fill_q      <= mem_rsp_data_i;
 					fill_pend_q <= 1'b1;
 				end
 			end
 
+			if (act == A_WB || act == A_NAWR || act == A_MEMRD)
+				mptr_q <= (int'(act_e_i) == TT - 1) ? '0 : act_e_i + TW'(1);
+
 			unique case (act)
-				A_FILL: begin
+				A_FILL: if (t_na_q[act_e_i]) begin : fill_na
+					// no allocation: answer from the line read; a write is merged into it and goes to NAW
+					logic [soc_pkg::AGENT_W-1:0] src;
+					src = t_src_q[act_e_i];
+					fill_pend_q  <= 1'b0;
+					gnt_valid_q  <= 1'b1;
+					gnt_q.dst    <= src;
+					gnt_q.txn    <= t_txn_q[act_e_i];
+					gnt_q.err    <= 1'b0;
+					gnt_q.data   <= fill_q;
+					t_ph_q[act_e_i] <= PH_NAW;
+					t_owe_q[act_e_i] <= 1'b0;
+					unique case (t_op_q[act_e_i])
+						soc_pkg::REQ_READ_ONCE: begin
+							gnt_q.op <= soc_pkg::GNT_READ_DATA;
+							t_valid_q[act_e_i] <= 1'b0;
+						end
+						soc_pkg::REQ_WRITE_ONCE: begin
+							gnt_q.op <= soc_pkg::GNT_WRITE_ACK;
+							t_data_q[act_e_i] <= merge(fill_q, t_data_q[act_e_i], t_strb_q[act_e_i]);
+							clr_resv = ~onehot(src);
+						end
+						default: begin                                    // REQ_ATOMIC
+							gnt_q.op <= soc_pkg::GNT_ATOMIC_RESP;
+							perf_q.atomics <= perf_q.atomics + 64'd1;
+							resv_drop_q[ai(src)] <= t_atop_q[act_e_i] == riscv_pkg::AMO_LR ||
+							                        t_atop_q[act_e_i] == riscv_pkg::AMO_SC;
+							if (t_atop_q[act_e_i] == riscv_pkg::AMO_LR) begin
+								resv_v_q[ai(src)] <= 1'b1;
+								resv_l_q[ai(src)] <= t_line_q[act_e_i];
+								t_valid_q[act_e_i] <= 1'b0;
+							end else if (t_atop_q[act_e_i] == riscv_pkg::AMO_SC) begin
+								resv_v_q[ai(src)] <= 1'b0;
+								if (sc_now[act_e_i]) begin
+									gnt_q.data <= '0;
+									t_data_q[act_e_i] <= merge(fill_q, t_data_q[act_e_i], t_strb_q[act_e_i]);
+									clr_resv = ~onehot(src);
+								end else begin                            // lost since it was taken: no write
+									gnt_q.data <= soc_pkg::LINE_BITS'(1) << (8 * t_off_q[act_e_i]);
+									t_valid_q[act_e_i] <= 1'b0;
+								end
+							end else begin
+								t_data_q[act_e_i] <= merge(fill_q, a_wline, t_strb_q[act_e_i]);
+								clr_resv = ~onehot(src);
+							end
+						end
+					endcase
+				end else begin
 					v_q[t_idx_q[act_e_i]]   <= 1'b1;
 					d_q[t_idx_q[act_e_i]]   <= 1'b0;
 					st_q[t_idx_q[act_e_i]]  <= D_I;
@@ -583,12 +700,17 @@ module l2_bank #(
 							end
 							soc_pkg::REQ_ATOMIC: begin                     // SC (the only atomic without a read)
 								gnt_q.op   <= soc_pkg::GNT_ATOMIC_RESP;
-								gnt_q.data <= t_scok_q[act_e_i] ? '0 : soc_pkg::LINE_BITS'(1) << (8 * t_off_q[act_e_i]);
+								gnt_q.data <= sc_now[act_e_i] ? '0 : soc_pkg::LINE_BITS'(1) << (8 * t_off_q[act_e_i]);
 								resv_v_q[ai(src)] <= 1'b0;
+								resv_drop_q[ai(src)] <= 1'b1;
 								perf_q.atomics <= perf_q.atomics + 64'd1;
-								if (t_scok_q[act_e_i]) begin
+								// the snoops of DIR (sent when the reservation was held) took every copy, also when
+								// the SC fails now (its reservation was lost since): the directory says so
+								if (t_scok_q[act_e_i] && t_hasway_q[act_e_i]) begin
 									st_q[x]  <= D_I;
 									sh_q[x]  <= '0;
+								end
+								if (sc_now[act_e_i]) begin
 									d_q[x]   <= 1'b1;
 									clr_resv = ~onehot(src);
 								end
@@ -596,9 +718,31 @@ module l2_bank #(
 							soc_pkg::REQ_OFFLINE: begin
 								gnt_q.op      <= soc_pkg::GNT_OFFLINE_ACK;
 								resv_v_q[ai(src)] <= 1'b0;
+								resv_drop_q[ai(src)] <= 1'b1;
 							end
 							default: gnt_q.op <= soc_pkg::GNT_ONLINE_ACK;
 						endcase
+					end
+				end
+				A_NAWR: begin
+					// the merged line (or a whole-line WriteOnce) to memory; the entry ends with its answer
+					mem_valid_q     <= 1'b1;
+					mem_busy_q      <= 1'b1;
+					mem_we_q        <= 1'b1;
+					mem_line_q      <= t_line_q[act_e_i];
+					mem_data_q      <= t_data_q[act_e_i];
+					mem_e_q         <= act_e_i;
+					t_ph_q[act_e_i] <= PH_WBW;
+					perf_q.mem_writes <= perf_q.mem_writes + 64'd1;
+					if (t_owe_q[act_e_i]) begin
+						gnt_valid_q <= 1'b1;
+						gnt_q.op    <= soc_pkg::GNT_WRITE_ACK;
+						gnt_q.dst   <= t_src_q[act_e_i];
+						gnt_q.txn   <= t_txn_q[act_e_i];
+						gnt_q.err   <= 1'b0;
+						gnt_q.data  <= '0;
+						t_owe_q[act_e_i] <= 1'b0;
+						clr_resv = ~onehot(t_src_q[act_e_i]);
 					end
 				end
 				A_ACCEPT: begin
@@ -614,7 +758,9 @@ module l2_bank #(
 					t_send_q[r_slot]   <= '0;
 					t_wait_q[r_slot]   <= '0;
 					t_scok_q[r_slot]   <= 1'b0;
-					t_hasway_q[r_slot] <= r_line_op & (r_hit | ~((req_i.op == soc_pkg::REQ_PUTS || req_i.op == soc_pkg::REQ_PUTM)));
+					t_na_q[r_slot]     <= r_na;
+					t_owe_q[r_slot]    <= 1'b0;
+					t_hasway_q[r_slot] <= r_line_op & ~r_na & (r_hit | ~((req_i.op == soc_pkg::REQ_PUTS || req_i.op == soc_pkg::REQ_PUTM)));
 					t_idx_q[r_slot]    <= r_hit ? {r_set, r_hitway} : r_vidx;
 					t_vline_q[r_slot]  <= la_of(tag_q[r_vidx], r_set);
 					if (!r_line_op || (req_i.op == soc_pkg::REQ_PUTS || req_i.op == soc_pkg::REQ_PUTM)) begin
@@ -622,6 +768,18 @@ module l2_bank #(
 					end else if (r_hit) begin
 						t_ph_q[r_slot] <= PH_DIR;
 						perf_q.hits    <= perf_q.hits + 64'd1;
+					end else if (r_na) begin
+						// no allocation: a whole-line WriteOnce is written at once, an SC without its
+						// reservation fails in EXEC, everything else reads the line first
+						perf_q.misses <= perf_q.misses + 64'd1;
+						t_scok_q[r_slot] <= r_scok;
+						if (req_i.op == soc_pkg::REQ_WRITE_ONCE && req_i.strb == '1) begin
+							t_ph_q[r_slot]  <= PH_NAW;
+							t_owe_q[r_slot] <= 1'b1;
+						end else if (req_i.op == soc_pkg::REQ_ATOMIC && req_i.atop == riscv_pkg::AMO_SC && !r_scok)
+							t_ph_q[r_slot] <= PH_EXEC;
+						else
+							t_ph_q[r_slot] <= PH_FILL;
 					end else begin
 						perf_q.misses <= perf_q.misses + 64'd1;
 						// the victim leaves now: no request can hit it, a request to it waits (r_lbusy)
@@ -700,6 +858,7 @@ module l2_bank #(
 						if (t_atop_q[ue] == riscv_pkg::AMO_LR) begin
 							resv_v_q[ai(src)] <= 1'b1;
 							resv_l_q[ai(src)] <= t_line_q[ue];
+							resv_drop_q[ai(src)] <= 1'b1;
 							if (st_q[x] == D_M) begin
 								st_q[x] <= D_S;
 								sh_q[x] <= onehot(own_q[x]);

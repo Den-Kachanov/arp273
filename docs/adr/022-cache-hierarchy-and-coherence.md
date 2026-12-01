@@ -1,5 +1,6 @@
 Update: a store hit no longer takes two cycles: the L1D has a one-word store buffer ([ADR 025](025-l1d-store-buffer.md)).
 Update: the cores' atomics and LR/SC run in their L1D (an AMO to a line not in M still in the home), and an LR holds its line until the SC ([ADR 026](026-atomics-in-the-l1d.md)).
+Update: the L2 is built in banks with one reservation per agent across them, way masks per agent, requests without allocation served from the home's transaction entry, an SC that succeeds only if the reservation is held when it takes effect, and the I/O-coherent ports ([ADR 027](027-l2-banks-way-masks-io-port.md)).
 
 # ADR 022: Cache hierarchy and coherence: private L1s, one banked L2 as home node, home-mediated MSI
 

@@ -13,6 +13,7 @@ import random
 
 import asm
 import cocotb
+import coh
 import common
 import pytest
 from cocotb.clock import Clock
@@ -58,8 +59,9 @@ class Run:
         dut.tick_i.value = 1
         dut.irq_meip_i.value = 0
         for s in (dut.mem_l_req_ready_i, dut.mem_l_rsp_valid_i, dut.mem_l_rsp_data_i, dut.io_req_ready_i,
-                  dut.io_rsp_valid_i, dut.io_rsp_data_i):
+                  dut.io_rsp_valid_i, dut.io_rsp_data_i, dut.dma_req_valid_i, dut.dma_req_i):
             s.value = 0
+        dut.dma_gnt_ready_i.value = 1
         for _ in range(3):
             await RisingEdge(dut.clk_i)
         await FallingEdge(dut.clk_i)
@@ -167,6 +169,89 @@ async def test_program_through_caches(dut):
 
 
 @cocotb.test()
+async def test_l2_ctrl_from_software(dut):
+    """Software reads the L2 geometry and a counter at 0x0300_1000 and sets way masks: a zero mask of the
+    L1D is ignored, the L1I's mask takes, and a one-way mask of the L1D makes lines of one set evict each other"""
+    if nharts() != 1:
+        return
+    x64 = common.xlen() == 64
+    ld, st = (asm.ld, asm.sd) if x64 else (asm.lw, asm.sw)
+    prog = li(9, 0x0300_1400)                                   # the counters (misses at +8); masks at -0x400, geometry at +0x400
+    prog += [ld(20, 0x400, 9), ld(21, 8, 9), st(0, -0x400, 9), ld(22, -0x400, 9),
+             asm.addi(5, 0, 3), st(5, -0x3F8, 9), ld(23, -0x3F8, 9)]
+    # the L1D may allocate in way 0 only: three lines of one L2 set (8 sets apart) evict each other, and with
+    # them the L1D's copies (back-invalidations)
+    prog += [asm.addi(5, 0, 1), st(5, -0x400, 9), asm.auipc(30, 1),
+             asm.lw(24, 0, 30), asm.lw(25, 8 * LINE, 30), asm.lw(26, 16 * LINE, 30), asm.lw(27, 0, 30), asm.EBREAK]
+    r = Run(dut, prog, 0.0, 1)
+    await r.run(lambda c: False)
+    g = regs(r.trace)
+    geometry = 1 | SMALL["L2_WAYS"] << 16 | (2 + 1) << 32       # an L1D, an L1I and the I/O port (NDMA = 1)
+    assert g[20] == geometry & ((1 << common.xlen()) - 1), f"geometry {g[20]:#x}"
+    misses = (int(dut.perf_l2_o.value) >> (64 * 7)) & ((1 << 64) - 1)
+    assert 0 < g[21] <= misses, f"L2 misses read {g[21]}, at the end {misses}"
+    assert g[22] == (1 << SMALL["L2_WAYS"]) - 1, "the L1D's mask was set to zero"
+    assert g[23] == 3, "the L1I's mask was not written"
+    assert not r.io, f"the L2 control block's accesses went out: {r.io}"
+    back_invs = (int(dut.perf_l2_o.value) >> (64 * 3)) & ((1 << 64) - 1)
+    assert back_invs >= 3, f"with one way for the L1D, three lines of a set: {back_invs} back-invalidations"
+
+
+async def dma(dut, op, line, **kw):
+    """one request on the I/O-coherent port 0 and its grant: (grant op, data)"""
+    await FallingEdge(dut.clk_i)
+    dut.dma_req_i.value = coh.pack_req(common.xlen(), op, 0, line, **kw)
+    dut.dma_req_valid_i.value = 1
+    while True:
+        await RisingEdge(dut.clk_i)
+        if int(dut.dma_req_ready_o.value):
+            break
+    await FallingEdge(dut.clk_i)
+    dut.dma_req_valid_i.value = 0
+    for _ in range(2000):
+        if int(dut.dma_gnt_valid_o.value):
+            g = coh.unpack_gnt(int(dut.dma_gnt_o.value))
+            assert g[1] == 2 * nharts(), f"grant to agent {g[1]}, the port is agent {2 * nharts()}"
+            return g[0], g[4]
+        await FallingEdge(dut.clk_i)
+    raise AssertionError(f"no grant for {op}")
+
+
+@cocotb.test()
+async def test_dma_port_from_software(dut):
+    """A hart and the I/O-coherent port pass data both ways: the port's WriteOnce reaches a hart spinning on
+    the line in its L1D, the hart's store (in its L1D, M) reaches the port's ReadOnce, an AMO of the port too"""
+    if nharts() != 1:
+        return
+    la = (BASE + DATA) // LINE                                  # x30 = BASE + DATA: lines la, la + 1, la + 2
+    prog = [asm.auipc(30, 1), asm.addi(13, 0, 0x55), asm.lw(11, 0, 30), asm.bne(11, 13, -4),
+            asm.addi(5, 0, 0x77), asm.sw(5, LINE, 30),
+            asm.addi(14, 0, 0x99), asm.lw(12, 2 * LINE, 30), asm.bne(12, 14, -4), asm.lw(15, 4, 30), asm.EBREAK]
+    got = {}
+
+    async def device():
+        for _ in range(300):
+            await RisingEdge(dut.clk_i)
+        assert (await dma(dut, "WRITE_ONCE", la, strb=0xF, data=0x55))[0] == "WRITE_ACK"
+        for _ in range(200):
+            op, data = await dma(dut, "READ_ONCE", la + 1, alloc=0)
+            if data & 0xFFFF_FFFF == 0x77:
+                break
+        got["y"] = data & 0xFFFF_FFFF
+        old = await dma(dut, "ATOMIC", la, offset=4, atop=coh.ATOP["add"], strb=0xF0, data=5 << 32)
+        got["old"] = (old[1] >> 32) & 0xFFFF_FFFF
+        assert (await dma(dut, "WRITE_ONCE", la + 2, strb=0xF, data=0x99, alloc=0))[0] == "WRITE_ACK"
+
+    r = Run(dut, prog, 0.0, 1)
+    task = cocotb.start_soon(device())
+    await r.run(lambda c: False)
+    await task
+    g = regs(r.trace)
+    assert got["y"] == 0x77, f"the port read {got['y']:#x} from the line the hart wrote"
+    assert g[15] == got["old"] + 5, f"the hart read {g[15]:#x} after the port's AMO on {got['old']:#x}"
+
+
+@cocotb.test()
 async def test_tohost_in_cache(dut):
     """The store to tohost stays in the L1D; the commit trace still shows it (the harness ends runs on that)"""
     if nharts() != 1:
@@ -249,7 +334,7 @@ async def test_snoop_while_wfi(dut):
 def test_soc_cached_runner(xlen, nh):
     """Build the cached SoC with one or two harts (Sol 2) and small caches for this XLEN and run the cocotb tests"""
     srcs = [str(common.source(m)) for m in MODULES + ("core_pipe", "rr_arbiter", "clint", "sram", "l1i", "l1d",
-                                                        "xbar", "xbar_route", "l2_bank")]
+                                                        "xbar", "xbar_route", "l2_bank", "line_arb", "l2_ctrl")]
     common.run("soc_top", __file__, xlen, extra_sources=srcs,
-               build_args=[f"-GNHARTS={nh}"] + [f"-G{k}={v}" for k, v in {**CONFIGS["sol2"], **SMALL}.items()],
+               build_args=[f"-GNHARTS={nh}", "-GNDMA=1"] + [f"-G{k}={v}" for k, v in {**CONFIGS["sol2"], **SMALL}.items()],
                extra_env={"NHARTS": str(nh)})

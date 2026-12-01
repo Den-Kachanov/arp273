@@ -88,6 +88,8 @@ int main(int argc, char **argv)
 	top->rst_ni = 0;
 	top->tick_i = 1;
 	top->irq_meip_i = 0;
+	top->dma_req_valid_i = 0;   // no I/O-coherent agent in these runs
+	top->dma_gnt_ready_i = 1;
 	top->mem_l_req_ready_i = 0;
 	top->mem_l_rsp_valid_i = 0;
 	top->io_req_ready_i = 0;
