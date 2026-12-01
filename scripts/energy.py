@@ -9,8 +9,12 @@
    transitions of every net bit.
 3. Energy, in relative units (no capacitances, no leakage):
      logic = sum over net bits of transitions * (fanout + 1)    fanout = cell inputs the bit drives
-     clock = CLOCK_WEIGHT * flip-flops * cycles                 no clock gating
-   CLOCK_WEIGHT = 2: two clock edges per cycle, each driving one flip-flop input.
+     clock = sum over clock nets of CLOCK_WEIGHT / 2 * clock pins on the net * toggles of the net
+   CLOCK_WEIGHT = 2: two clock edges per cycle, each driving one flip-flop input; on the free-running
+   clock (two toggles a cycle) this is CLOCK_WEIGHT * flip-flops * cycles, the model before clock gating.
+   With --clockgate, Yosys `clockgate` turns every group of at least 4 flip-flops with one enable into an
+   integrated clock-gate cell (ICG) and flip-flops without the enable: their clock net toggles only in the
+   cycles they load; the ICG's own clock pin counts as a flip-flop's (plan 5, ADR of clock gating).
 4. Check: bit 0 of the cycle counter must toggle once per cycle and bit 1 every second cycle; if not,
    the counting is broken and the script fails.
 
@@ -36,6 +40,23 @@ import bench
 import rtl_files
 
 CLOCK_WEIGHT = 2
+# --clockgate: the ICG cell Yosys inserts (a latch transparent while CLK is low, and an AND, as
+# rtl/common/clk_gate.sv); its Verilog model for the netlist simulation; its transistors (a latch of 8, a
+# NAND and an inverter: an estimate, the cell is not in the cmos2 statistics)
+ICG_CELL = "ICG"
+ICG_TRANSISTORS = 14
+ICG_DIRS = {"CE": "input", "CLK": "input", "GCLK": "output"}   # a black box in net.json: no port_directions
+ICG_MODEL = """module ICG (input CE, input CLK, output GCLK);
+/* verilator coverage_off */
+reg en_l;
+always @* if (!CLK) en_l = CE;
+assign GCLK = CLK & en_l;
+/* verilator coverage_on */
+endmodule
+"""
+# an SRAM access, per bit read or written, in units of one flip-flop input toggle (an assumption, stated in
+# the ADR of clock gating: the srams of the caches are not in the gate netlist)
+SRAM_ACCESS_WEIGHT = 2
 # the clock and reset distribution: counted by the clock term, not as logic (their nets reach every
 # flip-flop, so as logic they would count the clock a second time)
 CLOCK_NETS = {"clk_i", "rst_ni"}
@@ -48,12 +69,16 @@ CFLAGS = ["-march=rv64im_zicsr", "-mabi=lp64", "-mcmodel=medany", "-O2", "-ffree
 COV_RE = re.compile(r"\x01o\x02(.*?):(?:0->1|1->0)\x01.*' (\d+)$")
 
 
-def netlist(params, out):
-    """gate netlist of the release core; returns (verilog path, transistors, flip-flops, load, bit_of)"""
+def netlist(params, out, clockgate=False):
+    """gate netlist of the release core; returns (verilog path, transistors, flip-flops, load, bit_of, clk_ffs)"""
     rtl = [str(p.relative_to(rtl_files.REPO)) for p in rtl_files.files(with_pkg=True)]
     chparam = " ".join(f"-chparam {k} {v}" for k, v in params.items())
+    gate = f"clockgate -pos {ICG_CELL} CE:CLK:GCLK -min_net_size 4; " if clockgate else ""
+    (out / "icg.v").unlink(missing_ok=True)
+    if clockgate:
+        (out / "icg.v").write_text(ICG_MODEL)
     script = (f"read_verilog -sv -DXLEN=64 {' '.join(rtl)}; "
-              f"hierarchy -top core_pipe -chparam DEBUG 0 {chparam}; synth -top core_pipe -flatten; "
+              f"hierarchy -top core_pipe -chparam DEBUG 0 {chparam}; synth -top core_pipe -flatten; {gate}"
               f"abc -g cmos2; opt_clean -purge; rename -enumerate -pattern n%; "
               f"tee -q -o {out}/stat.txt stat -tech cmos; write_verilog -noattr {out}/net.v; "
               f"write_json {out}/net.json")
@@ -62,7 +87,8 @@ def netlist(params, out):
 
 
 def parse_netlist(out):
-    """(transistors, flip-flops, load by bit, bit by coverage name) from stat.txt and net.json in out"""
+    """(transistors, flip-flops, load by bit, bit by coverage name, clock pins by clock net bit) from stat.txt
+    and net.json in out"""
     stat = (out / "stat.txt").read_text()
     m = re.search(r"transistors:\s+(\d+)", stat)
     if not m:
@@ -70,12 +96,18 @@ def parse_netlist(out):
     transistors = int(m.group(1))
     mod = json.loads((out / "net.json").read_text())["modules"]["core_pipe"]
     load = defaultdict(int)  # bit id -> cell inputs it drives
+    clk_ffs = defaultdict(int)  # clock net bit -> clock pins on it (flip-flops, ICGs)
     ffs = 0
     for cell in mod["cells"].values():
         if "DFF" in cell["type"]:
             ffs += 1
+            clk_ffs[cell["connections"]["C"][0]] += 1
+        elif cell["type"] == ICG_CELL:
+            clk_ffs[cell["connections"]["CLK"][0]] += 1
+            transistors += ICG_TRANSISTORS
+        dirs = cell.get("port_directions") or (ICG_DIRS if cell["type"] == ICG_CELL else {})
         for port, bits in cell["connections"].items():
-            if cell["port_directions"][port] == "input":
+            if dirs.get(port) == "input":
                 for b in bits:
                     if isinstance(b, int):
                         load[b] += 1
@@ -92,7 +124,7 @@ def parse_netlist(out):
             # a bit tied to "0" or "1" is known but has no net: None, and no energy
             bit_of[name if len(bits) == 1 else f"{name}[{i + off}]"] = b if isinstance(b, int) else None
     add_reg_aliases((out / "net.v").read_text(), bit_of)
-    return transistors, ffs, load, bit_of
+    return transistors, ffs, load, bit_of, dict(clk_ffs)
 
 
 def add_reg_aliases(verilog_text, bit_of):
@@ -112,6 +144,7 @@ def build_sim(verilog, out, jobs):
                     "-Wno-style", "--prefix", "Vtop", "--x-assign", "unique", "--x-initial", "unique",
                     "--coverage-toggle", "--coverage-underscore", "--top-module", "core_pipe",
                     "-CFLAGS", "-DPIPE -DRELEASE", "--Mdir", str(out / "obj"), "-o", "sim", str(verilog),
+                    *([str(out / "icg.v")] if (out / "icg.v").exists() else []),
                     "tb/core/main.cpp"], check=True, capture_output=True)
     return out / "obj" / "sim"
 
@@ -147,23 +180,39 @@ def read_coverage(cov):
     return counts
 
 
-def run(sim, elf, cov, cross, max_cycles):
+def run(sim, elf, cov, cross, max_cycles, gate_wfi=False):
+    env = {"COVERAGE_FILE": str(cov), "PATH": "/usr/bin"} | ({"GATE_WFI": "1"} if gate_wfi else {})
     r = subprocess.run([str(sim), str(elf.with_suffix(".bin")), "/dev/null", tohost(cross, elf), str(max_cycles)],
-                       capture_output=True, text=True, env={"COVERAGE_FILE": str(cov), "PATH": "/usr/bin"})
+                       capture_output=True, text=True, env=env)
     m = re.search(r"cycles (\d+) instret (\d+)", r.stderr)
     if r.returncode != 0 or not m:
         sys.exit(f"energy: {elf.name} failed (exit {r.returncode}): {r.stderr.strip()[-300:]}")
     return int(m.group(1)), int(m.group(2)), read_coverage(cov)
 
 
-def energy(cycles, counts, ffs, load, bit_of):
+def clock_energy(ff_count_by_clock_net, toggles):
+    """sum over clock nets of CLOCK_WEIGHT / 2 x clock pins on the net x toggles of the net"""
+    return sum(CLOCK_WEIGHT * n * toggles.get(b, 0) for b, n in ff_count_by_clock_net.items()) // 2
+
+
+def sram_energy(reads, writes, bits):
+    """the srams' share: every access reads or writes `bits` bits, SRAM_ACCESS_WEIGHT each"""
+    return SRAM_ACCESS_WEIGHT * (reads + writes) * bits
+
+
+def energy(cycles, counts, ffs, load, bit_of, clk_ffs=None):
+    """logic and clock energy of one run; clk_ffs (clock pins by clock net bit) is None for a netlist read
+    before clock gating was modelled: every flip-flop on the free-running clock"""
+    clk_bit = bit_of.get("clk_i")
+    clk_ffs = clk_ffs if clk_ffs is not None else {clk_bit: ffs}
     per_bit = {}
     for name, n in counts.items():  # a bit with several names (port and wire) counts once
         b = bit_of.get(name)
         if b is not None and name not in CLOCK_NETS:
             per_bit[b] = max(per_bit.get(b, 0), n)
-    logic = sum(n * (load.get(b, 0) + 1) for b, n in per_bit.items())
-    clock = CLOCK_WEIGHT * ffs * cycles
+    toggles = {b: per_bit.get(b, 0) for b in clk_ffs} | {clk_bit: 2 * cycles}
+    logic = sum(n * (load.get(b, 0) + 1) for b, n in per_bit.items() if b not in clk_ffs)
+    clock = clock_energy(clk_ffs, toggles)
     return {"cycles": cycles, "toggle_load": logic, "clock": clock, "energy": logic + clock,
             "covered_bits": len(per_bit)}
 
@@ -213,9 +262,14 @@ def main():
                          "of an earlier run of the same configuration")
     ap.add_argument("--no-wait", action="store_true", help="do not wait for other runs (not recommended)")
     ap.add_argument("--build-jobs", type=int, default=4, help="compiler processes for the netlist build")
+    ap.add_argument("--gate-wfi", action="store_true",
+                    help="the harness stops the core's clock while it sleeps in WFI, as soc_top does (plan 5)")
+    ap.add_argument("--clockgate", action="store_true",
+                    help="insert ICGs from the flip-flop enables (Yosys clockgate, groups of at least 4)")
     args = ap.parse_args()
     params = dict(p.split("=", 1) for p in args.param)
-    tag = "_".join(f"{k}{v}" for k, v in sorted(params.items())) or "default"
+    tag = (("_".join(f"{k}{v}" for k, v in sorted(params.items())) or "default") + ("_cg" if args.clockgate else "")
+           + ("_gw" if args.gate_wfi else ""))
     out = Path(args.out) / tag
     out.mkdir(parents=True, exist_ok=True)
 
@@ -227,9 +281,9 @@ def main():
         fcntl.flock(lock, fcntl.LOCK_EX)
 
     if args.reuse:
-        transistors, ffs, load, bit_of = parse_netlist(out)
+        transistors, ffs, load, bit_of, clk_ffs = parse_netlist(out)
     else:
-        verilog, transistors, ffs, load, bit_of = netlist(params, out)
+        verilog, transistors, ffs, load, bit_of, clk_ffs = netlist(params, out, args.clockgate)
         sim = build_sim(verilog, out, args.build_jobs)
     runs = {}
     for b in args.bench or ["coremark"]:
@@ -246,20 +300,22 @@ def main():
     else:
         with cf.ThreadPoolExecutor(args.j) as ex:
             done = dict(zip(runs, ex.map(lambda kv: run(sim, kv[1], out / f"{kv[0]}.dat", args.cross,
-                                                        args.max_cycles), runs.items()), strict=True))
+                                                        args.max_cycles, args.gate_wfi), runs.items()),
+                            strict=True))
 
     results = {}
     for name, (cycles, instret, counts) in done.items():
         check_coverage(name, cycles, counts, bit_of)
-        results[name] = energy(cycles, counts, ffs, load, bit_of) | {"instret": instret}
+        results[name] = energy(cycles, counts, ffs, load, bit_of, clk_ffs) | {"instret": instret}
     if "coremark1" in results:
         c1, c2 = results["coremark1"], results["coremark2"]
         it = {k: c2[k] - c1[k] for k in ("cycles", "toggle_load", "clock", "energy")}
         it["edp"] = it["energy"] * it["cycles"]
         results["coremark_iteration"] = it
 
+    icgs = sum(1 for b in clk_ffs if b != bit_of.get("clk_i"))
     print(f"core_pipe {tag}: {transistors} transistors (CMOS estimate), {ffs} flip-flops, "
-          f"{len(bit_of)} net bits")
+          f"{len(bit_of)} net bits, {icgs} gated clock nets")
     print(f"{'run':20s} {'cycles':>11s} {'logic':>14s} {'clock':>14s} {'energy':>14s}  per cycle")
     for name, r in results.items():
         line = (f"{name:20s} {r['cycles']:11.0f} {r['toggle_load']:14.0f} {r['clock']:14.0f} "
@@ -269,7 +325,8 @@ def main():
         print(line)
     if args.json:
         meta = {"core": args.core, "commit": args.commit, "date": datetime.date.today().isoformat(),
-                "params": params, "transistors": transistors, "flip_flops": ffs, "clock_weight": CLOCK_WEIGHT,
+                "params": params, "clockgate": args.clockgate, "gated_clock_nets": icgs,
+                "transistors": transistors, "flip_flops": ffs, "clock_weight": CLOCK_WEIGHT,
                 "units": "relative: transitions x (fanout + 1), plus clock"}
         Path(args.json).write_text(json.dumps({"meta": meta, "results": results}, indent=1) + "\n")
 

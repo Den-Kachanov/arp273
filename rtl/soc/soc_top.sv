@@ -19,6 +19,11 @@
 //                0x0300_1000 .. 0x0300_1FFF  the L2 control block (rtl/cache/l2_ctrl.sv): way masks, counters
 //                anything else               out as io_* (UART, tohost of riscv-tests on the uncached path)
 //   interrupts MSIP and MTIP of every hart from the CLINT; MEIP from outside
+//   clocks     a hart's core runs on its own gated clock (rtl/common/clk_gate.sv, plan 5): stopped while
+//              the core waits in WFI with nothing in flight (sleep_o), opened again by an interrupt line
+//              enabled in its mie (the core's mip cannot see a line without a clock) or by the reset. Its L1I
+//              and L1D stay on clk_i: a sleeping hart's L1D answers snoops. GATE_WFI = 0 keeps every core on
+//              clk_i. mcycle counts the core's clock, so it stops while the core sleeps; mtime does not
 //
 // The commit trace and the counters of every hart come out side by side: hart h in bits [h*W +: W]
 module soc_top #(
@@ -34,6 +39,7 @@ module soc_top #(
 	parameter int L2_WAYS   = 8,
 	parameter int NBANKS    = 1,
 	parameter int NDMA      = 0,
+	parameter bit GATE_WFI  = 1'b1,
 	localparam int ND       = (NDMA > 0) ? NDMA : 1             // port widths (one unused port when NDMA = 0)
 ) (
 	input  logic                                 clk_i,
@@ -130,6 +136,21 @@ module soc_top #(
 		logic [S-1:0] o_wstrb;
 		logic [63:0]  stalls, flushes;
 		logic         unused;
+		logic         core_clk, sleep, sleep_q;
+		logic [2:0]   wake_en;
+
+		// the core's clock: stopped from the cycle after it reported sleep until an enabled interrupt line
+		// rises (combinationally: the latch of clk_gate takes the enable in the low phase before the edge)
+		always_ff @(posedge clk_i) begin
+			if (!rst_ni) sleep_q <= 1'b0;
+			else         sleep_q <= GATE_WFI & sleep;
+		end
+		clk_gate u_core_cg (
+			.clk_i     (clk_i),
+			.en_i      (~sleep_q | ~rst_ni | (|({irq_meip_i[h], mtip[h], msip[h]} & wake_en))),
+			.test_en_i (1'b0),
+			.gclk_o    (core_clk)
+		);
 
 		core_pipe #(
 			.RESET_PC (RESET_PC),
@@ -138,7 +159,7 @@ module soc_top #(
 			.MUL_BITS (MUL_BITS),
 			.BP       (BP)
 		) u_core (
-			.clk_i              (clk_i),
+			.clk_i              (core_clk),
 			.rst_ni             (rst_ni),
 			.imem_req_valid_o   (i_req_valid),
 			.imem_req_ready_i   (i_req_ready),
@@ -158,6 +179,8 @@ module soc_top #(
 			.irq_msip_i         (msip[h]),
 			.irq_mtip_i         (mtip[h]),
 			.irq_meip_i         (irq_meip_i[h]),
+			.sleep_o            (sleep),
+			.wake_en_o          (wake_en),
 			.trap_o             (trap_o[h]),
 			.fence_i_o          (fence_i),
 			.commit_valid_o     (commit_valid_o[h]),

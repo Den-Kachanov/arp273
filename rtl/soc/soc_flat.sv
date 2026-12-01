@@ -91,6 +91,8 @@ module soc_flat #(
 		logic [4:0]     d_atop;
 		logic [63:0]    stalls, flushes;
 		logic           unused_perf;
+		logic           sleep;                         // soc_flat does not gate the core's clock
+		logic [2:0]     wake_en;
 
 		core_pipe #(
 			.RESET_PC (RESET_PC),
@@ -119,6 +121,8 @@ module soc_flat #(
 			.irq_msip_i         (msip[h]),
 			.irq_mtip_i         (mtip[h]),
 			.irq_meip_i         (irq_meip_i[h]),
+			.sleep_o            (sleep),
+			.wake_en_o          (wake_en),
 			.trap_o             (trap_o[h]),
 			.fence_i_o          (fence_i[h]),
 			.commit_valid_o     (commit_valid_o[h]),
@@ -139,7 +143,7 @@ module soc_flat #(
 		);
 
 		assign d_req[h*DW +: DW] = {d_addr, d_we, d_wstrb, d_wdata, d_amo, d_atop};
-		assign unused_perf = &{1'b0, stalls, flushes};
+		assign unused_perf = &{1'b0, stalls, flushes, sleep, wake_en};
 	end
 
 	// ------------------------------------------------------------------ fetch

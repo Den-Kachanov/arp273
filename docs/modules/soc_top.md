@@ -21,6 +21,14 @@ are merged by [`line_arb`](xbar.md#line-arbiter-rtlcacheline_arbsv) until step 7
 An agent has one LR/SC reservation across all banks ([l2_bank](l2_bank.md#requests)). The
 [L2 control block](l2_ctrl.md) holds the way mask of every agent and shows every bank's counters.
 
+**Clocks** ([ADR 028](../adr/028-clock-gating.md)): each hart's core runs on its own gated clock
+(`rtl/common/clk_gate.sv`). It stops from the cycle after the core reports `sleep_o` (a `WFI` waits in WB with
+nothing in flight) and opens again, in the same cycle, when an interrupt line enabled in the core's `mie`
+(`wake_en_o`) rises, or on reset: the core's own `mip` cannot see a line without a clock. The L1I and L1D stay on
+`clk_i`, so a sleeping hart's L1D answers snoops. `mcycle` counts the core's clock (it stands still while the
+core sleeps); `mtime` does not stop. `GATE_WFI = 0` keeps every core on `clk_i`. The finer gates (one per group of
+flip-flops with a common enable) are not in the RTL: the ASIC and energy flows insert them from the enables.
+
 **I/O-coherent ports** (`NDMA`, for the GPU and DMA engines): `REQ` and `GNT` only, `soc_pkg::req_t` /
 `gnt_t` flattened (port `d` in `[d*REQ_W +: REQ_W]`). An I/O agent holds no line, so it gets no snoop and sends
 no response; it may send `ReadOnce`, `WriteOnce` (any strobes) and `Atomic` (every AMO, LR, SC), with up to 8
@@ -46,6 +54,7 @@ any order.
 | `L2_BYTES`, `L2_WAYS` | 256 KiB, 8 | The L2: all banks together, ways of a bank |
 | `NBANKS` | 1 | L2 banks, a power of two (`make ... NBANKS=2`) |
 | `NDMA` | 0 | I/O-coherent ports |
+| `GATE_WFI` | 1 | stop a core's clock while it sleeps in `WFI` |
 
 Harness: `tb/soc/main.cpp` (line memory with `MEM_STALL`, `MEM_LAT`; UART on the uncached port; prints the
 cache counters). `make ... CORE=soc` runs it with one hart (`sim`, `compare`, `regress`, `fuzz`,
@@ -84,6 +93,9 @@ Testing:
   block](l2_ctrl.md); a hart and the I/O port pass data both ways (a `WriteOnce` reaches a hart spinning on the
   line in its L1D, the hart's store reaches a `ReadOnce`, an AMO of the port is seen by the hart).
 - `make regress CORE=soc NBANKS=2`, `make coremark CORE=soc NBANKS=2`.
+- The gated core clock: `test_wfi_gated_wakes_on_mtip` and `_on_meip` (one hart sleeps in `WFI`, wakes on its
+  line; its `mcycle` stood still); the wake-up by `msip` and the snoop to a sleeping hart (two harts) check the
+  same. All fail with `GATE_WFI = 0`.
 - `make smp` (2 and 4 harts), `make litmus` (below).
 - Mutation check `scripts/mutants/soc_top.py`, 8 mutants, all caught. The units: [l1i](l1i.md),
   [l1d](l1d.md), [xbar](xbar.md), [l2_bank](l2_bank.md).

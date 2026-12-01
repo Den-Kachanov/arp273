@@ -79,6 +79,7 @@ class Run:
             await Timer(1, "ns")
             traps = int(dut.trap_o.value)
             if traps & 1:
+                self.cycles = cycle
                 return int(dut.commit_pc_o.value) & ((1 << X) - 1)
             assert not traps, f"cycle {cycle}: a hart other than 0 trapped"
             if due:
@@ -115,6 +116,7 @@ class Run:
                      "wdata": (int(dut.commit_mem_wdata_o.value) >> (h * X)) & m}
                 self.traces[h].append(c)
                 if h == 0 and stop(c):
+                    self.cycles = cycle
                     return None
             await FallingEdge(dut.clk_i)
         raise AssertionError(f"no end within {max_cycles} cycles")
@@ -295,6 +297,85 @@ async def test_ipi_and_timers(dut):
     """msip and mtimecmp wake hart 1 from WFI (test_soc.py, through the caches)"""
     if nharts() == 2:
         await two_harts(dut, case_ipi_and_timers)
+        assert mcycle(dut, 0) - mcycle(dut, 1) > 100, "hart 1's clock never stopped in its WFIs"
+
+
+def mcycle(dut, h):
+    """hart h's mcycle: it counts the core's clock, which stops while the core sleeps in WFI (plan 5)"""
+    return (int(dut.perf_cycles_o.value) >> (64 * h)) & ((1 << 64) - 1)
+
+
+def wfi_program(mie_bit, timer):
+    """set mie to one interrupt (MIE stays 0: WFI wakes, nothing is taken), then WFI; afterwards x20 = 77.
+    timer: mtimecmp = mtime + 300; otherwise mtimecmp = 0, so that MTIP is high but not enabled (it must not
+    open the core's clock gate). The WFI is the last instruction of a 64-byte line: the fetch after it misses in
+    the L1I and is still in flight when the WFI reaches WB (the core must not sleep before it has arrived)"""
+    x64 = common.xlen() == 64
+    prog = [asm.lui(23, 0x0200C), asm.lui(25, 0x02004)]
+    if timer:
+        if x64:
+            prog += [asm.ld(24, -8, 23), asm.addi(24, 24, 300), asm.sd(24, 0, 25)]
+        else:
+            prog += [asm.sw(0, 4, 25), asm.lw(24, -8, 23), asm.addi(24, 24, 300), asm.sw(24, 0, 25)]
+    else:
+        prog += [asm.sw(0, 0, 25), asm.sw(0, 4, 25)]
+    prog += li(5, 1 << mie_bit) + [asm.csrw("mie", 5)]
+    while (len(prog) + 1) % (LINE // 4):
+        prog.append(asm.NOP)
+    return prog + [asm.WFI, asm.addi(20, 0, 77), asm.EBREAK]
+
+
+@cocotb.test()
+async def test_wfi_gated_wakes_on_mtip(dut):
+    """The core sleeps in WFI with its clock stopped (mcycle stands still while the run goes on) and wakes when
+    its timer line rises: its mip cannot see the line without a clock, the gate outside opens on it"""
+    if nharts() != 1:
+        return
+    r = Run(dut, wfi_program(7, timer=True), 0.0, 1)
+    await r.run(lambda c: False)
+    assert regs(r.trace).get(20) == 77, "the core did not wake"
+    assert r.cycles - mcycle(dut, 0) > 200, f"the clock was not stopped: {r.cycles} cycles, mcycle {mcycle(dut, 0)}"
+
+
+@cocotb.test()
+async def test_wfi_gated_wakes_on_a_one_cycle_pulse(dut):
+    """MEIP high for one cycle only: the core's gate opens for that edge, the core keeps the line it saw and its
+    WFI completes once the gate opens again in the next cycle (it must not stay asleep with the interrupt seen)"""
+    if nharts() != 1:
+        return
+
+    async def pulse():
+        for _ in range(400):
+            await RisingEdge(dut.clk_i)
+        await FallingEdge(dut.clk_i)
+        dut.irq_meip_i.value = 1
+        await FallingEdge(dut.clk_i)
+        dut.irq_meip_i.value = 0
+
+    r = Run(dut, wfi_program(11, timer=False), 0.0, 1)
+    cocotb.start_soon(pulse())
+    await r.run(lambda c: False, max_cycles=3000)
+    assert regs(r.trace).get(20) == 77, "the core did not wake on the pulse"
+    assert r.cycles - mcycle(dut, 0) > 300, f"the clock was not stopped: {r.cycles} cycles, mcycle {mcycle(dut, 0)}"
+
+
+@cocotb.test()
+async def test_wfi_gated_wakes_on_meip(dut):
+    """The same with the external interrupt line, raised by the test 400 cycles after the start"""
+    if nharts() != 1:
+        return
+
+    async def raise_meip():
+        for _ in range(400):
+            await RisingEdge(dut.clk_i)
+        dut.irq_meip_i.value = 1
+
+    r = Run(dut, wfi_program(11, timer=False), 0.0, 1)
+    cocotb.start_soon(raise_meip())
+    await r.run(lambda c: False)
+    dut.irq_meip_i.value = 0
+    assert regs(r.trace).get(20) == 77, "the core did not wake"
+    assert r.cycles - mcycle(dut, 0) > 300, f"the clock was not stopped: {r.cycles} cycles, mcycle {mcycle(dut, 0)}"
 
 
 def snoops(dut, h):
@@ -325,6 +406,7 @@ async def test_snoop_while_wfi(dut):
         assert g[20] == 0xABC, f"hart 0 read {g[20]:#x} from the line hart 1 holds in M"
         assert g[21] == 0, "hart 1 was woken before hart 0 read its line"
         assert snoops(dut, 1) > 0, "hart 1's L1D received no snoop"
+        assert r.cycles - mcycle(dut, 1) > 100, "hart 1's clock did not stop while it slept (with the snoop)"
         assert any(c["pc"] == BASE + 4 * (HART1 + 2 + hart1.index(asm.WFI)) for c in r.traces[1]), \
             "hart 1 committed its WFI"
 
@@ -334,7 +416,7 @@ async def test_snoop_while_wfi(dut):
 def test_soc_cached_runner(xlen, nh):
     """Build the cached SoC with one or two harts (Sol 2) and small caches for this XLEN and run the cocotb tests"""
     srcs = [str(common.source(m)) for m in MODULES + ("core_pipe", "rr_arbiter", "clint", "sram", "l1i", "l1d",
-                                                        "xbar", "xbar_route", "l2_bank", "line_arb", "l2_ctrl")]
+                                                        "xbar", "xbar_route", "l2_bank", "line_arb", "l2_ctrl", "clk_gate")]
     common.run("soc_top", __file__, xlen, extra_sources=srcs,
                build_args=[f"-GNHARTS={nh}", "-GNDMA=1"] + [f"-G{k}={v}" for k, v in {**CONFIGS["sol2"], **SMALL}.items()],
                extra_env={"NHARTS": str(nh)})

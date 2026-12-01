@@ -184,14 +184,27 @@ static uint64_t amo_execute(uint64_t addr, unsigned atop, uint64_t wdata, unsign
 }
 #endif
 
+// GATE_WFI=1 (pipelined core): the clock gate of soc_top around the core (plan 5). A register on the free
+// clock takes sleep_o every cycle; while it is set and no interrupt line enabled in wake_en_o is high, the core
+// gets no clock edge (the harness, the memories and mtime go on). mcycle then counts only the core's clock
+static bool gate_wfi = false, sleep_q = false;
+
 static void tick(Vtop *top)
 {
 #if VM_TRACE
 	if (tfp)
 		tfp->dump(trace_time++);
 #endif
-	top->clk_i = 1;
-	top->eval();
+	bool open = true;
+#ifdef PIPE
+	unsigned lines = (top->irq_meip_i << 2) | (top->irq_mtip_i << 1) | top->irq_msip_i;
+	open = !sleep_q || (lines & top->wake_en_o);
+	sleep_q = gate_wfi && top->sleep_o;
+#endif
+	if (open) {
+		top->clk_i = 1;
+		top->eval();
+	}
 	top->clk_i = 0;
 	top->eval();
 }
@@ -266,6 +279,7 @@ int main(int argc, char **argv)
 	rng_state = getenv("MEM_SEED") ? strtoull(getenv("MEM_SEED"), nullptr, 10) | 1 : 1;
 	pending_t pi, pd;
 	bool trap_stop = !(getenv("TRAP_STOP") && atoi(getenv("TRAP_STOP")) == 0);
+	gate_wfi = getenv("GATE_WFI") && atoi(getenv("GATE_WFI")) == 1;
 	uint64_t ntraps = 0;
 #ifdef RELEASE
 	bool end_on_store = true;

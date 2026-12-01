@@ -4,10 +4,13 @@
 
 RTL = "rtl/sol/core_pipe.sv"
 TEST = ["tb/unit/test_pipeline.py", "tb/unit/test_core.py", "tb/unit/test_csr.py", "tb/unit/test_atomic.py",
-        "tb/unit/test_irq.py"]
-KEXPR = "(pipe or csr or atomic or irq) and 64"
+        "tb/unit/test_irq.py", "tb/unit/test_soc_cached.py"]    # the last: sleep_o is used by soc_top only
+KEXPR = "(pipe or csr or atomic or irq or soc_cached) and 64"
 
 MUTANTS = [
+    # plan 5: when the core may sleep
+    ("sleep with a fetch in flight", "wb_wfi_q & ~out_q & ~imem_req_valid_o", "wb_wfi_q & ~imem_req_valid_o"),
+    ("sleep while a fetch starts", "~out_q & ~imem_req_valid_o;", "~out_q;"),
     # the L1I's FENCE.I pulse
     ("fence_i_o also for a flushed FENCE.I", "assign fence_i_o = wb_advance & wb_fence_i_q;", "assign fence_i_o = wb_fence_i_q;"),
     ("fence_i_o never", "assign fence_i_o = wb_advance & wb_fence_i_q;", "assign fence_i_o = 1'b0;"),

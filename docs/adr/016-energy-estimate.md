@@ -1,3 +1,5 @@
+Update: the clock term is counted per clock net (flip-flops behind a clock-gate cell pay only when their gated clock toggles), `--clockgate` inserts the gates from the flip-flop enables, and an SRAM access weight is defined ([ADR 028](028-clock-gating.md)).
+
 # ADR 016: Energy estimate from the switching activity of the gate netlist
 
 ## Context

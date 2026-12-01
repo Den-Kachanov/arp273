@@ -19,4 +19,9 @@ MUTANTS = [
     ("way masks not connected", ".way_mask_i      (way_mask),", ".way_mask_i      ('1),"),
     ("I/O port grant ready not connected", "assign a_gnt_ready[NC+d]        = dma_gnt_ready_i[d];",
      "assign a_gnt_ready[NC+d]        = 1'b0;"),
+    # plan 5: the core's clock gated in WFI
+    ("the core's clock never stopped", "else         sleep_q <= GATE_WFI & sleep;", "else         sleep_q <= 1'b0;"),
+    ("an interrupt line does not open the gate", "(|({irq_meip_i[h], mtip[h], msip[h]} & wake_en))", "1'b0"),
+    ("the enabled lines ignored: any line opens the gate", "(|({irq_meip_i[h], mtip[h], msip[h]} & wake_en))",
+     "(|{irq_meip_i[h], mtip[h], msip[h]})"),
 ]

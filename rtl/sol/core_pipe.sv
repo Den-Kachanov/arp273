@@ -80,6 +80,10 @@ module core_pipe #(
 	input  logic                          irq_msip_i,
 	input  logic                          irq_mtip_i,
 	input  logic                          irq_meip_i,
+	// a WFI waits in WB with nothing in flight: the clock may stop (soc_top gates it, plan 5) until one of
+	// the interrupt lines enabled in wake_en_o ({MEIE, MTIE, MSIE} of mie) rises. mcycle counts this clock
+	output logic                          sleep_o,
+	output logic [2:0]                    wake_en_o,
 
 	// a trap (exception or interrupt) is taken in WB; commit_pc_o shows the instruction it replaces
 	output logic                          trap_o,
@@ -648,6 +652,7 @@ module core_pipe #(
 		.irq_pending_o (irq_pending),
 		.irq_take_o    (irq_take),
 		.irq_code_o    (irq_code),
+		.wake_en_o     (wake_en_o),
 		.cycle_i   (perf_cycles_o),
 		.instret_i (perf_instret_o),
 		.cnt_wr_o    (cnt_wr),
@@ -669,6 +674,11 @@ module core_pipe #(
 	assign wb_wait       = ((wb_mem_re_q | wb_mem_we_q) & ~wb_trap_q & ~dmem_rsp_valid_i) |
 	                       (wb_wfi_q & ~irq_pending);
 	assign wb_advance    = wb_valid_q & ~wb_wait & ~wb_exc;
+	// asleep: a WFI is in WB and no fetch is in flight or starting, so no response can arrive while the clock
+	// is stopped (the fetch queue is full behind the waiting WFI). Nothing waits on the data port: the WFI
+	// holds WB, so nothing younger sends a request. Once an enabled interrupt is seen, the WFI leaves WB and
+	// the pipeline moves: a fetch starts in that cycle, so sleep_o falls without a term of its own for it
+	assign sleep_o       = wb_valid_q & wb_wfi_q & ~out_q & ~imem_req_valid_o;
 	assign wb_can_accept = ~wb_valid_q | wb_advance;
 	assign wb_redirect   = wb_exc | (wb_advance & (wb_mret_q | wb_fence_i_q));
 	assign wb_target     = wb_exc ? mtvec : (wb_mret_q ? mepc : wb_result_q);

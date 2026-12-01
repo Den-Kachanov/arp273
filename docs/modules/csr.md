@@ -22,9 +22,12 @@ exists. Design decisions: [ADR 014](../adr/014-csr-and-exceptions.md).
 | `irq_i` | input | 3 | Interrupt lines {MEIP, MTIP, MSIP}, levels; registered here ([ADR 020](../adr/020-interrupts.md)) |
 | `irq_pending_o` | output | 1 | A registered line is set with its `mie` bit: wakes WFI (whatever MIE is) |
 | `irq_take_o`, `irq_code_o` | output | 1, 4 | Also `mstatus.MIE` is set: the core takes the interrupt with this code, MEI (11) > MSI (3) > MTI (7) |
+| `wake_en_o` | output | 3 | `mie` (MEIE, MTIE, MSIE): which raw lines may restart a core whose clock stopped in WFI ([ADR 028](../adr/028-clock-gating.md)) |
 
 All outputs are combinational from the address and the registers; the registers change at the clock edge.
 `trap_i` has priority over `mret_i`, and both over a CSR write (they never come together from the core).
+`mtvec` and `mcause` have the reset folded into their enable (their own `always_ff`): a register with a reset over
+its enable cannot be clock-gated by Yosys `clockgate` (ADR 028).
 
 ## CSRs
 

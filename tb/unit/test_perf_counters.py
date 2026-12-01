@@ -90,6 +90,14 @@ async def test_write_replaces_count(dut):
     dut.wr_i.value = 0
     cycles, instret, _, _ = await read(dut)
     assert (cycles, instret) == (0, 102)
+    dut.commit_i.value = 0                    # a write of minstret in a cycle without a commit
+    dut.wr_i.value = 0b10
+    dut.wdata_i.value = 7
+    await RisingEdge(dut.clk_i)
+    await FallingEdge(dut.clk_i)
+    dut.wr_i.value = 0
+    _, instret, _, _ = await read(dut)
+    assert instret == 7, "minstret written in a cycle without a commit"
 
 
 @cocotb.test()

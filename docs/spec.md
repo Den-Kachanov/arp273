@@ -81,7 +81,10 @@ An interrupt is taken when `mstatus.MIE` is set and its `mie` bit is set; with s
 before MSI before MTI. It is precise: `mepc` = the first instruction that has not completed,
 `mcause` = interrupt bit + code, `mtval` = 0. A load, store or atomic that has reached WB completes
 first. WFI waits until an interrupt is pending and enabled in `mie` (whatever MIE is) and then completes;
-an interrupt taken after it has `mepc` = WFI + 4.
+an interrupt taken after it has `mepc` = WFI + 4. In `soc_top` the core's clock stops while it waits in WFI
+([ADR 028](adr/028-clock-gating.md)): `mcycle` counts the core's clock, so it does not advance during the wait,
+while `mtime` does. Programs that time with `mcycle` across a WFI see fewer cycles than have passed; time with
+`mtime`.
 
 ## Memory map
 

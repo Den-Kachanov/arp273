@@ -1,0 +1,64 @@
+{
+ "meta": {
+  "date": "2026-12-01",
+  "commit": "5c51c35 + uncommitted working tree (plan 5)",
+  "core": "Sol 2 (BP=0, MUL_BITS=4), release build",
+  "tool": "scripts/energy.py (ADR 016, clock per clock net since ADR 028); Yosys 0.66 clockgate, groups of at least 4 flip-flops",
+  "units": "relative: transitions x (fanout + 1), plus CLOCK_WEIGHT/2 x clock pins x clock net toggles"
+ },
+ "coremark_iteration": {
+  "no_gating": {
+   "cycles": 510631,
+   "toggle_load": 5821882405,
+   "clock": 3827689976,
+   "energy": 9649572381
+  },
+  "clockgate_unchanged_rtl": {
+   "cycles": 510631,
+   "toggle_load": 5379810571,
+   "clock": 1119062374,
+   "energy": 6498872945,
+   "gated_clock_nets": 45
+  },
+  "clockgate_all_three_enables_rejected": {
+   "cycles": 510631,
+   "toggle_load": 5583456206,
+   "clock": 957656890,
+   "energy": 6541113096,
+   "note": "reset folded into the enable of pc_f_q, mtvec, mcause and the counters: logic up more than the clock went down"
+  },
+  "clockgate_final": {
+   "cycles": 510631,
+   "toggle_load": 5412727018,
+   "clock": 970268396,
+   "energy": 6382995414,
+   "gated_clock_nets": 48
+  }
+ },
+ "rt_qsort": {
+  "no_gating": 6527795157,
+  "clockgate_unchanged_rtl": 4487710127,
+  "clockgate_final": 4423124159
+ },
+ "rt_dhrystone": {
+  "no_gating": 7806926858,
+  "clockgate_unchanged_rtl": 5254325374,
+  "clockgate_final": 5146663238
+ },
+ "sleep_c": {
+  "what": "sw/irq/sleep.c: 20 x a little work, then WFI until the timer 2000 cycles later; the whole program, 55 663 cycles; --gate-wfi: the harness stops the core's clock as soc_top does (core clock 15 783 cycles)",
+  "rtl": "before the enables of Task 3",
+  "no_gating": 612495436,
+  "clockgate": 265295501,
+  "gate_wfi": 312199051,
+  "clockgate_and_gate_wfi": 219593036
+ },
+ "area_sky130": {
+  "what": "Yosys 0.66: synth -flatten, [clockgate -liberty -min_net_size 4], dfflibmap, abc -liberty, stat -liberty (sky130_fd_sc_hd tt 1v80), core_pipe release, final RTL, one run; no place and route",
+  "no_gating_um2": 210807.18,
+  "clockgate_um2": 175966.27,
+  "icg_cells": 48,
+  "icg_cell": "sky130_fd_sc_hd__dlclkp_1",
+  "icg_area_um2": 840.81
+ }
+}

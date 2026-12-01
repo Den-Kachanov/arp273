@@ -61,6 +61,7 @@ module csr #(
 	output logic                       irq_pending_o,
 	output logic                       irq_take_o,
 	output logic [3:0]                 irq_code_o,
+	output logic [2:0]                 wake_en_o,      // mie: MEIE, MTIE, MSIE (what may end a WFI)
 
 	input  logic [63:0]                cycle_i,
 	input  logic [63:0]                instret_i,
@@ -108,6 +109,7 @@ module csr #(
 	assign irq_pending_o = |irq_en;
 	assign irq_take_o    = mie_q & irq_pending_o;
 	assign irq_code_o    = irq_en[2] ? 4'd11 : (irq_en[0] ? 4'd3 : 4'd7);
+	assign wake_en_o     = mie_bits_q;
 
 	// read mux and existence
 	always_comb begin
@@ -179,11 +181,8 @@ module csr #(
 			mie_q      <= 1'b0;
 			mpie_q     <= 1'b0;
 			mie_bits_q <= '0;
-			mtvec_q    <= '0;
-			mcause_q   <= '0;
 		end else if (trap_i) begin
 			mepc_q   <= epc_i;                // instruction addresses are 4-byte aligned
-			mcause_q <= cause_i;
 			mtval_q  <= tval_i;
 			mpie_q   <= mie_q;
 			mie_q    <= 1'b0;
@@ -197,14 +196,26 @@ module csr #(
 					mpie_q <= new_val[7];
 				end
 				12'h304: mie_bits_q <= {new_val[11], new_val[7], new_val[3]};
-				12'h305: mtvec_q    <= {new_val[X-1:2], 2'b00};
 				12'h340: mscratch_q <= new_val;
 				12'h341: mepc_q     <= {new_val[X-1:2], 2'b00};
-				12'h342: mcause_q   <= new_val;
 				12'h343: mtval_q    <= new_val;
 				default: begin end           // misa, mip: writes ignored; counters: cnt_wr_o
 			endcase
 		end
+	end
+
+	// mtvec and mcause have a reset value and change rarely: the reset is part of their enable, so that a
+	// clock gate can hold them (Yosys clockgate takes an enable over a reset, not a reset over an enable;
+	// plan 5). The same priority as above: reset, trap, CSR write (do_write is never set with a trap, and an
+	// MRET is not a CSR access)
+	logic mtvec_en, mcause_en;
+	assign mtvec_en  = !rst_ni || (do_write && addr_i == 12'h305);
+	assign mcause_en = !rst_ni || trap_i || (do_write && addr_i == 12'h342);
+	always_ff @(posedge clk_i) begin
+		if (mtvec_en) mtvec_q <= !rst_ni ? '0 : {new_val[X-1:2], 2'b00};
+	end
+	always_ff @(posedge clk_i) begin
+		if (mcause_en) mcause_q <= !rst_ni ? '0 : (trap_i ? cause_i : new_val);
 	end
 
 	assign mtvec_o = mtvec_q;

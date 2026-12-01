@@ -37,6 +37,7 @@ help:
 	@echo "make coremark        CoreMark/MHz on the pipelined core, release build (git submodule third_party/coremark; CM_ITER=10)"
 	@echo "make bench           CoreMark, riscv-tests benchmarks, Embench-IoT: cycles (FP ones in soft-float; SOFTFP=0: integer only); BASELINE=<json> compares"
 	@echo "make energy          switching-energy estimate from the gate netlist (scripts/energy.py, ADR 016); PARAMS='MUL_BITS=4'"
+	@echo "                     ENERGY_ARGS=--clockgate: with ICGs from the flip-flop enables (plan 5)"
 	@echo "make area            area and logic delay of the modules (scripts/area.py); RELEASE=1: core_pipe without debug parts"
 	@echo "make schematics      schematics drawn from the RTL (scripts/schematic.py, needs npm --prefix tools ci)"
 	@echo "make schematics-all  every module at every level, in parallel (J=8 to limit the jobs)"
@@ -59,33 +60,34 @@ lint:
 	done
 	@echo "lint: OK"
 
-# Structural rules that a chip flow needs (ADR 011): after `proc` no latches, no asynchronous
+# Structural rules that a chip flow needs (ADR 011): after `proc` no latches (except the one in clk_gate, the
+# clock-gate cell, checked before `flatten` while its module boundary is still there), no asynchronous
 # set/reset flip-flops (the project uses synchronous rst_ni), no combinational loops, no signal
 # with several drivers, no undriven wire used. `check -assert` fails on loops and multiple drivers
 struct:
 	@for top in core core_pipe; do for x in $(XLENS); do \
 	  echo "== struct XLEN=$$x $$top"; \
-	  yosys -q -p "read_verilog -sv -DXLEN=$$x $(PKG_SRC) $(CORE_SRC); hierarchy -check -top $$top; proc; flatten; \
-	    check -assert; select -assert-none t:\$$dlatch t:\$$adlatch t:\$$sr t:\$$dffsr t:\$$adff t:\$$aldff t:\$$adffe t:\$$dffsre" || exit 1; \
+	  yosys -q -p "read_verilog -sv -DXLEN=$$x $(PKG_SRC) $(CORE_SRC); hierarchy -check -top $$top; proc; select -assert-none */t:\$$dlatch */t:\$$adlatch %u clk_gate/* %d; flatten; \
+	    check -assert; select -assert-none t:\$$sr t:\$$dffsr t:\$$adff t:\$$aldff t:\$$adffe t:\$$dffsre" || exit 1; \
 	done; done
 	@for x in $(XLENS); do \
 	  echo "== struct XLEN=$$x l1i (4 sets x 4 ways)"; \
-	  yosys -q -p "read_verilog -sv -DXLEN=$$x -DSYNTHESIS $(PKG_SRC) $(SOC_SRC); chparam -set WAYS 4 -set BYTES 1024 l1i; hierarchy -check -top l1i; proc; flatten; \
-	    check -assert; select -assert-none t:\$$dlatch t:\$$adlatch t:\$$sr t:\$$dffsr t:\$$adff t:\$$aldff t:\$$adffe t:\$$dffsre" || exit 1; \
+	  yosys -q -p "read_verilog -sv -DXLEN=$$x -DSYNTHESIS $(PKG_SRC) $(SOC_SRC); chparam -set WAYS 4 -set BYTES 1024 l1i; hierarchy -check -top l1i; proc; select -assert-none */t:\$$dlatch */t:\$$adlatch %u clk_gate/* %d; flatten; \
+	    check -assert; select -assert-none t:\$$sr t:\$$dffsr t:\$$adff t:\$$aldff t:\$$adffe t:\$$dffsre" || exit 1; \
 	  echo "== struct XLEN=$$x l1d (4 sets x 4 ways)"; \
-	  yosys -q -p "read_verilog -sv -DXLEN=$$x $(PKG_SRC) $(SOC_SRC); chparam -set WAYS 4 -set BYTES 1024 l1d; hierarchy -check -top l1d; proc; flatten; \
-	    check -assert; select -assert-none t:\$$dlatch t:\$$adlatch t:\$$sr t:\$$dffsr t:\$$adff t:\$$aldff t:\$$adffe t:\$$dffsre" || exit 1; \
+	  yosys -q -p "read_verilog -sv -DXLEN=$$x $(PKG_SRC) $(SOC_SRC); chparam -set WAYS 4 -set BYTES 1024 l1d; hierarchy -check -top l1d; proc; select -assert-none */t:\$$dlatch */t:\$$adlatch %u clk_gate/* %d; flatten; \
+	    check -assert; select -assert-none t:\$$sr t:\$$dffsr t:\$$adff t:\$$aldff t:\$$adffe t:\$$dffsre" || exit 1; \
 	  echo "== struct XLEN=$$x l2_bank (2 sets x 4 ways)"; \
-	  yosys -q -p "read_verilog -sv -DXLEN=$$x $(PKG_SRC) $(SOC_SRC); chparam -set WAYS 4 -set BYTES 512 l2_bank; hierarchy -check -top l2_bank; proc; flatten; \
-	    check -assert; select -assert-none t:\$$dlatch t:\$$adlatch t:\$$sr t:\$$dffsr t:\$$adff t:\$$aldff t:\$$adffe t:\$$dffsre" || exit 1; \
+	  yosys -q -p "read_verilog -sv -DXLEN=$$x $(PKG_SRC) $(SOC_SRC); chparam -set WAYS 4 -set BYTES 512 l2_bank; hierarchy -check -top l2_bank; proc; select -assert-none */t:\$$dlatch */t:\$$adlatch %u clk_gate/* %d; flatten; \
+	    check -assert; select -assert-none t:\$$sr t:\$$dffsr t:\$$adff t:\$$aldff t:\$$adffe t:\$$dffsre" || exit 1; \
 	done
 	@for x in $(XLENS); do \
 	  echo "== struct XLEN=$$x soc_flat"; \
-	  yosys -q -p "read_verilog -sv -DXLEN=$$x -DSYNTHESIS $(PKG_SRC) $(CORE_SRC) $(SOC_SRC); hierarchy -check -top soc_flat; proc; flatten; \
-	    check -assert; select -assert-none t:\$$dlatch t:\$$adlatch t:\$$sr t:\$$dffsr t:\$$adff t:\$$aldff t:\$$adffe t:\$$dffsre" || exit 1; \
+	  yosys -q -p "read_verilog -sv -DXLEN=$$x -DSYNTHESIS $(PKG_SRC) $(CORE_SRC) $(SOC_SRC); hierarchy -check -top soc_flat; proc; select -assert-none */t:\$$dlatch */t:\$$adlatch %u clk_gate/* %d; flatten; \
+	    check -assert; select -assert-none t:\$$sr t:\$$dffsr t:\$$adff t:\$$aldff t:\$$adffe t:\$$dffsre" || exit 1; \
 	  echo "== struct XLEN=$$x soc_top (small caches)"; \
-	  yosys -q -p "read_verilog -sv -DXLEN=$$x -DSYNTHESIS $(PKG_SRC) $(CORE_SRC) $(SOC_SRC); chparam -set L1I_BYTES 1024 -set L1D_BYTES 1024 -set L2_BYTES 2048 -set L2_WAYS 4 soc_top; hierarchy -check -top soc_top; proc; flatten; \
-	    check -assert; select -assert-none t:\$$dlatch t:\$$adlatch t:\$$sr t:\$$dffsr t:\$$adff t:\$$aldff t:\$$adffe t:\$$dffsre" || exit 1; \
+	  yosys -q -p "read_verilog -sv -DXLEN=$$x -DSYNTHESIS $(PKG_SRC) $(CORE_SRC) $(SOC_SRC); chparam -set L1I_BYTES 1024 -set L1D_BYTES 1024 -set L2_BYTES 2048 -set L2_WAYS 4 soc_top; hierarchy -check -top soc_top; proc; select -assert-none */t:\$$dlatch */t:\$$adlatch %u clk_gate/* %d; flatten; \
+	    check -assert; select -assert-none t:\$$sr t:\$$dffsr t:\$$adff t:\$$aldff t:\$$adffe t:\$$dffsre" || exit 1; \
 	done
 	@echo "struct: OK"
 
@@ -423,7 +425,7 @@ energy: $(if $(filter 1,$(SOFTFP)),$(SOFTFP_LIB))
 	$(PYTHON) scripts/bench.py --build-only --sim none --cross $(CROSS) --coremark $(COREMARK) \
 	  --riscv-tests $(RISCV_TESTS) --embench $(EMBENCH) $(if $(filter 1,$(SOFTFP)),--softfp $(SOFTFP_LIB))
 	$(PYTHON) scripts/energy.py --cross $(CROSS) --coremark $(COREMARK) $(addprefix --param ,$(PARAMS)) \
-	  $(addprefix --bench ,$(ENERGY_BENCH)) --json $(BUILD)/energy/results.json \
+	  $(addprefix --bench ,$(ENERGY_BENCH)) $(ENERGY_ARGS) --json $(BUILD)/energy/results.json \
 	  $(if $(CORE_NAME),--core "$(CORE_NAME)") $(if $(COMMIT),--commit $(COMMIT))
 
 area:

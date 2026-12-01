@@ -39,6 +39,12 @@ CoreMark iteration takes longer than on Sol 1. The choice is made on energy × t
 Shorter multiplications save energy as well as time: the 3741 flip-flops are clocked for 226 thousand
 fewer cycles per iteration.
 
+**Clock gating** ([ADR 028](../../adr/028-clock-gating.md), 2026-12-01, with the A extension, interrupts and
+writable counters added since): gates from the register enables (Yosys `clockgate` in the ASIC and energy
+flows; the RTL keeps plain enables) take the energy per CoreMark iteration from 9.650 × 10⁹ to 6.383 × 10⁹
+(−33.9 %) at the same cycles; 3 587 of 3 748 flip-flops sit behind 48 gates. In an SoC the core's whole clock
+stops while it waits in `WFI`.
+
 ## Branch prediction: measured, not adopted
 
 The plan of Sol 2 also had a branch predictor (BHT 64, BTB 16, return stack 8; [ADR 018](../../adr/018-branch-prediction.md)).

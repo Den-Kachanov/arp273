@@ -24,17 +24,21 @@ module perf_counters (
 	logic [63:0] flushes_q;
 
 	always_ff @(posedge clk_i) begin
-		if (!rst_ni) begin
-			cycles_q  <= '0;
-			instret_q <= '0;
-			stalls_q  <= '0;
-			flushes_q <= '0;
-		end else begin
-			cycles_q  <= wr_i[0] ? wdata_i : cycles_q + 64'd1;
-			instret_q <= wr_i[1] ? wdata_i : instret_q + {63'd0, commit_i};
-			stalls_q  <= stalls_q + {63'd0, stall_i};
-			flushes_q <= flushes_q + {63'd0, flush_i};
-		end
+		if (!rst_ni) cycles_q <= '0;
+		else         cycles_q <= wr_i[0] ? wdata_i : cycles_q + 64'd1;
+	end
+
+	// the other counters change only in some cycles: the reset is part of their enable, so that a clock gate
+	// can hold them in the other cycles (Yosys clockgate takes an enable over a reset, not a reset over an
+	// enable; plan 5)
+	always_ff @(posedge clk_i) begin
+		if (!rst_ni || wr_i[1] || commit_i) instret_q <= !rst_ni ? '0 : (wr_i[1] ? wdata_i : instret_q + 64'd1);
+	end
+	always_ff @(posedge clk_i) begin
+		if (!rst_ni || stall_i) stalls_q <= !rst_ni ? '0 : stalls_q + 64'd1;
+	end
+	always_ff @(posedge clk_i) begin
+		if (!rst_ni || flush_i) flushes_q <= !rst_ni ? '0 : flushes_q + 64'd1;
 	end
 
 	assign cycles_o  = cycles_q;

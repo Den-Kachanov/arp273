@@ -134,6 +134,12 @@ async def test_csr_read_modify_write(dut):
         asm.addi(23, 0, 0x80),
         asm.csrw("mie", 23),
         asm.csrr(24, "mie"),             # MTIE alone stays in its place
+        asm.addi(25, 0, 0x2A),
+        asm.csrw("mcause", 25),
+        asm.csrw("mscratch", 15),        # writes of other CSRs leave mcause and mtvec alone
+        asm.csrw("mtval", 15),
+        asm.csrr(26, "mcause"),
+        asm.csrr(27, "mtvec"),
         asm.EBREAK,
     ]
     prog, _ = program(body)
@@ -146,6 +152,7 @@ async def test_csr_read_modify_write(dut):
     assert r[13] == 0 and r[14] == 0
     assert r[18] == (handler + 4) & m and r[19] == (handler + 4) & m
     assert r[21] == 0 and r[22] == 0x888 and r[24] == 0x80
+    assert r[26] == 0x2A and r[27] == (handler + 4) & m, "a write of another CSR changed mcause or mtvec"
     assert r[20] == 0, "no exception"
 
 
