@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" width="720" height="300" font-family="DejaVu Sans, sans-serif" font-size="12">
+<rect width="720" height="300" fill="#ffffff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#444"/></marker><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="#d6d6d6" stroke-width="2"/></pattern></defs>
+<text x="360.0" y="26" text-anchor="middle" font-size="16" fill="#111" font-weight="bold">l1i: instruction cache, not in the directory</text>
+<text x="360.0" y="45" text-anchor="middle" font-size="11" fill="#555" font-weight="normal">16 KiB, 4 ways; a hit answers in the next cycle; one miss in flight</text>
+<rect x="20" y="80" width="150" height="110" rx="6" fill="#f1f3f6" stroke="#777" stroke-width="1.3"/>
+<text x="95.0" y="98" text-anchor="middle" font-size="12" fill="#111" font-weight="bold">core fetch port</text>
+<text x="95.0" y="115" text-anchor="middle" font-size="10.5" fill="#333" font-weight="normal">valid / ready</text>
+<text x="95.0" y="129.5" text-anchor="middle" font-size="10.5" fill="#333" font-weight="normal">pc, one word</text>
+<text x="95.0" y="144.0" text-anchor="middle" font-size="10.5" fill="#333" font-weight="normal">fence_i pulse</text>
+<rect x="210" y="70" width="230" height="130" rx="6" fill="#eaf1fb" stroke="#12305e" stroke-width="1.3"/>
+<text x="325.0" y="88" text-anchor="middle" font-size="12" fill="#111" font-weight="bold">lookup</text>
+<text x="325.0" y="105" text-anchor="middle" font-size="10.5" fill="#333" font-weight="normal">tags: 1 sram (a lane per way)</text>
+<text x="325.0" y="119.5" text-anchor="middle" font-size="10.5" fill="#333" font-weight="normal">data: 1 sram per way</text>
+<text x="325.0" y="134.0" text-anchor="middle" font-size="10.5" fill="#333" font-weight="normal">read in parallel at accept</text>
+<text x="325.0" y="148.5" text-anchor="middle" font-size="10.5" fill="#333" font-weight="normal">valid bits: flip-flops</text>
+<text x="325.0" y="163.0" text-anchor="middle" font-size="10.5" fill="#333" font-weight="normal">FENCE.I clears every valid bit</text>
+<rect x="480" y="70" width="220" height="60" rx="6" fill="#e8f4ec" stroke="#2a7a2a" stroke-width="1.3"/>
+<text x="590.0" y="88" text-anchor="middle" font-size="12" fill="#111" font-weight="bold">REQ: ReadOnce</text>
+<text x="590.0" y="105" text-anchor="middle" font-size="10.5" fill="#333" font-weight="normal">the home takes a dirty L1D</text>
+<text x="590.0" y="119.5" text-anchor="middle" font-size="10.5" fill="#333" font-weight="normal">copy back first</text>
+<rect x="480" y="140" width="220" height="60" rx="6" fill="#e8f4ec" stroke="#2a7a2a" stroke-width="1.3"/>
+<text x="590.0" y="158" text-anchor="middle" font-size="12" fill="#111" font-weight="bold">GNT: the line</text>
+<text x="590.0" y="175" text-anchor="middle" font-size="10.5" fill="#333" font-weight="normal">fills the victim way</text>
+<text x="590.0" y="189.5" text-anchor="middle" font-size="10.5" fill="#333" font-weight="normal">(invalid first, then PLRU)</text>
+<line x1="170" y1="135" x2="208" y2="135" stroke="#444" stroke-width="1.4" marker-end="url(#a)"/>
+<line x1="440" y1="100" x2="478" y2="100" stroke="#444" stroke-width="1.4" marker-end="url(#a)"/>
+<line x1="478" y1="170" x2="440" y2="170" stroke="#444" stroke-width="1.4" marker-end="url(#a)"/>
+<rect x="210" y="220" width="230" height="46" rx="6" fill="#f6f6f6" stroke="#8a8a8a" stroke-dasharray="5 3"/>
+<rect x="210" y="220" width="230" height="46" rx="6" fill="url(#hatch)"/>
+<text x="325.0" y="238" text-anchor="middle" font-size="10.5" fill="#333" font-weight="normal">uncached fetch (boot ROM): step 7</text>
+<text x="20" y="290" text-anchor="start" font-size="10.5" fill="#555" font-weight="normal">No SNP or RSP: stale code between FENCE.I instructions is allowed; a deep sleep invalidates it too.</text>
+</svg>

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 260" width="700" height="260" font-family="DejaVu Sans, sans-serif" font-size="12">
+<rect width="700" height="260" fill="#ffffff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#444"/></marker><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="#d6d6d6" stroke-width="2"/></pattern></defs>
+<text x="350.0" y="26" text-anchor="middle" font-size="16" fill="#111" font-weight="bold">dom_out: one output of a power domain</text>
+<text x="350.0" y="45" text-anchor="middle" font-size="11" fill="#555" font-weight="normal">poison, then the iso cell; one per signal or bus of a hart</text>
+<rect x="20" y="80" width="150" height="70" rx="6" fill="#fdf8ea" stroke="#b08a1a" stroke-width="1.3"/>
+<text x="95.0" y="98" text-anchor="middle" font-size="12" fill="#111" font-weight="bold">domain output</text>
+<text x="95.0" y="115" text-anchor="middle" font-size="10.5" fill="#333" font-weight="normal">core or L1</text>
+<text x="95.0" y="129.5" text-anchor="middle" font-size="10.5" fill="#333" font-weight="normal">(may be off)</text>
+<rect x="210" y="70" width="170" height="90" rx="6" fill="#eaf1fb" stroke="#12305e" stroke-width="1.3"/>
+<text x="295.0" y="88" text-anchor="middle" font-size="12" fill="#111" font-weight="bold">poison</text>
+<text x="295.0" y="105" text-anchor="middle" font-size="10.5" fill="#333" font-weight="normal">iso = 1: a new random</text>
+<text x="295.0" y="119.5" text-anchor="middle" font-size="10.5" fill="#333" font-weight="normal">value every cycle</text>
+<text x="295.0" y="134.0" text-anchor="middle" font-size="10.5" fill="#333" font-weight="normal">(simulation only;</text>
+<text x="295.0" y="148.5" text-anchor="middle" font-size="10.5" fill="#333" font-weight="normal">a wire in synthesis)</text>
+<rect x="420" y="70" width="120" height="90" rx="6" fill="#eaf1fb" stroke="#12305e" stroke-width="1.3"/>
+<text x="480.0" y="88" text-anchor="middle" font-size="12" fill="#111" font-weight="bold">iso</text>
+<text x="480.0" y="105" text-anchor="middle" font-size="10.5" fill="#333" font-weight="normal">iso = 1:</text>
+<text x="480.0" y="119.5" text-anchor="middle" font-size="10.5" fill="#333" font-weight="normal">clamp to 0</text>
+<rect x="580" y="80" width="100" height="70" rx="6" fill="#f4f0fa" stroke="#5b3a8a" stroke-width="1.3"/>
+<text x="630.0" y="98" text-anchor="middle" font-size="12" fill="#111" font-weight="bold">always on</text>
+<text x="630.0" y="115" text-anchor="middle" font-size="10.5" fill="#333" font-weight="normal">xbar, banks</text>
+<text x="630.0" y="129.5" text-anchor="middle" font-size="10.5" fill="#333" font-weight="normal">pmu</text>
+<line x1="170" y1="115" x2="208" y2="115" stroke="#444" stroke-width="1.4" marker-end="url(#a)"/>
+<line x1="380" y1="115" x2="418" y2="115" stroke="#444" stroke-width="1.4" marker-end="url(#a)"/>
+<line x1="540" y1="115" x2="578" y2="115" stroke="#444" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="20" y="200" text-anchor="start" font-size="10.5" fill="#555" font-weight="normal">An output that misses its iso cell carries the poison into the always-on logic, and the tests fail:</text>
+<text x="20" y="216" text-anchor="start" font-size="10.5" fill="#555" font-weight="normal">test_pmu_soc builds one hart with the iso cells bypassed (TEST_ISO_BYPASS) and checks that it fails.</text>
+</svg>

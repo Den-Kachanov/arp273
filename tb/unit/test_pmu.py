@@ -170,12 +170,11 @@ async def enter(p, d, state, mask=MTIP):
     await p.wait_ctl(d, lambda c: c[1] == 0)
 
 
+@common.skip_when(lambda: os.environ.get("START_OFF", "0") != "0", "not with START_OFF")
 @cocotb.test()
 async def test_register_map(dut):
     """resume_addr and opaque keep 64 bits; wake_mask keeps bits 3, 7, 11 only; counters and NDOM read only;
     other addresses read 0; target reads back the pending state"""
-    if os.environ.get("START_OFF", "0") != "0":
-        return
     p = await setup(dut)
     for d in range(NDOM):
         await p.write(0x80 * d + RESUME, 0x8000_1234_5678_9ABC + d)
@@ -202,12 +201,11 @@ async def test_register_map(dut):
     assert await p.read(TARGET) == 0
 
 
+@common.skip_when(lambda: os.environ.get("START_OFF", "0") != "0", "not with START_OFF")
 @cocotb.test()
 async def test_retention_round_trip(dut):
     """RUN, CLOCK_GATED, ENTER, ISO, SLEEP, WAKE, ONLINE, RUN with the controls of each step; RETENTION keeps
     the resets released; a wake by an enabled line"""
-    if os.environ.get("START_OFF", "0") != "0":
-        return
     p = await setup(dut)
     assert p.ctl(0) == RUNNING
     p.sleep[0] = 1
@@ -247,12 +245,11 @@ async def test_retention_round_trip(dut):
     assert await p.read(ENTRIES) == 1
 
 
+@common.skip_when(lambda: os.environ.get("START_OFF", "0") != "0", "not with START_OFF")
 @cocotb.test()
 async def test_off_round_trip(dut):
     """OFF: the domain is in reset while asleep; the wake resets it for 2 cycles with the clocks running and
     holds the core in reset until RUN (its clock on); status.warm afterwards"""
-    if os.environ.get("START_OFF", "0") != "0":
-        return
     p = await setup(dut)
     await enter(p, 0, OFF, mask=MEIP)
     assert p.ctl(0) == (1, 0, 0, 0, 0, 0, 0), "SLEEP in OFF: isolated, clocks off, both resets"
@@ -275,12 +272,11 @@ async def test_off_round_trip(dut):
     assert (await p.status(0))["warm"] == 0
 
 
+@common.skip_when(lambda: os.environ.get("START_OFF", "0") != "0", "not with START_OFF")
 @cocotb.test()
 async def test_deny_returns_to_run(dut):
     """The domain denies (an interrupt came during its flush): RUN, deny = 1, the target dropped, no entry
     counted; the next WFI does not enter again"""
-    if os.environ.get("START_OFF", "0") != "0":
-        return
     p = await setup(dut)
     p.answer[0] = "deny"
     await p.write(TARGET, RET)
@@ -295,12 +291,11 @@ async def test_deny_returns_to_run(dut):
     assert p.ctl(0) == RUNNING, "a denied entry was tried again"
 
 
+@common.skip_when(lambda: os.environ.get("START_OFF", "0") != "0", "not with START_OFF")
 @cocotb.test()
 async def test_wake_during_entry(dut):
     """A target write of 0 (hart_start, or software changing its mind) while the domain enters: the entry
     completes and the domain wakes at once, without a wake line"""
-    if os.environ.get("START_OFF", "0") != "0":
-        return
     p = await setup(dut)
     p.answer_after[0] = 12
     await p.write(MASK, MTIP)
@@ -314,11 +309,10 @@ async def test_wake_during_entry(dut):
     assert (await p.status(0))["warm"] == 1
 
 
+@common.skip_when(lambda: os.environ.get("START_OFF", "0") != "0", "not with START_OFF")
 @cocotb.test()
 async def test_wake_by_target_write(dut):
     """A domain stopped with wake_mask 0 (hart_stop) ignores every line and wakes only by a target write"""
-    if os.environ.get("START_OFF", "0") != "0":
-        return
     p = await setup(dut)
     await enter(p, 1, OFF, mask=0)
     p.lines[1] = 0b111
@@ -331,12 +325,11 @@ async def test_wake_by_target_write(dut):
     assert (await p.status(1))["warm"] == 1
 
 
+@common.skip_when(lambda: os.environ.get("START_OFF", "0") != "0", "not with START_OFF")
 @cocotb.test()
 async def test_target_write_while_busy(dut):
     """A deep target written to a sleeping domain is ignored (it stays asleep, the target stays 0); a deep
     target written to the other domain does not touch this one"""
-    if os.environ.get("START_OFF", "0") != "0":
-        return
     p = await setup(dut)
     await enter(p, 0, RET)
     await p.write(TARGET, OFF)
@@ -353,12 +346,11 @@ async def test_target_write_while_busy(dut):
     assert (await p.status(0))["warm"] == 0
 
 
+@common.skip_when(lambda: os.environ.get("START_OFF", "0") != "0", "not with START_OFF")
 @cocotb.test()
 async def test_entry_waits_for_sleep(dut):
     """The request goes out only while the hart sleeps in WFI; a hart that leaves WFI before the request
     keeps its target for the next WFI"""
-    if os.environ.get("START_OFF", "0") != "0":
-        return
     p = await setup(dut)
     await p.write(TARGET, RET)
     await p.tick(10)
@@ -367,12 +359,11 @@ async def test_entry_waits_for_sleep(dut):
     await p.wait_ctl(0, lambda c: c[5] == 1, limit=3)
 
 
+@common.skip_when(lambda: os.environ.get("START_OFF", "0") != "0", "not with START_OFF")
 @cocotb.test()
 async def test_counters_sum_to_cycles(dut):
     """Cycles in RUN + CLOCK_GATED + RETENTION + OFF = cycles since the reset, each state counted where it
     was spent; entry and exit latencies are the cycles of request to accept and wake to RUN"""
-    if os.environ.get("START_OFF", "0") != "0":
-        return
     p = await setup(dut)
     p.answer_after[0] = 5
     p.online_after[0] = 4
@@ -403,12 +394,11 @@ async def test_counters_sum_to_cycles(dut):
     assert await p.read(LEXIT) == 2 + 4, "exit latency from OFF: 2 cycles WAKE + 4 ONLINE"
 
 
+@common.skip_when(lambda: os.environ.get("START_OFF", "0") != "0", "not with START_OFF")
 @cocotb.test()
 async def test_last_hart_cannot_stop(dut):
     """With the other domain off, a stop with wake_mask 0 is refused at the write (deny = 2, target stays 0);
     with a wake line enabled it is allowed; with the other running it is allowed"""
-    if os.environ.get("START_OFF", "0") != "0":
-        return
     p = await setup(dut)
     await enter(p, 1, OFF, mask=0)
     await p.write(MASK, 0)
@@ -425,11 +415,10 @@ async def test_last_hart_cannot_stop(dut):
     await p.wait_ctl(0, lambda c: c[1] == 0)
 
 
+@common.skip_when(lambda: os.environ.get("START_OFF", "0") != "0", "not with START_OFF")
 @cocotb.test()
 async def test_system_suspend_allows_it(dut):
     """System suspend allowed: the last hart may stop with wake_mask 0"""
-    if os.environ.get("START_OFF", "0") != "0":
-        return
     p = await setup(dut)
     await enter(p, 1, OFF, mask=0)
     await p.write(SYS, 1)
@@ -438,12 +427,11 @@ async def test_system_suspend_allows_it(dut):
     assert await p.read(TARGET) == OFF
 
 
+@common.skip_when(lambda: os.environ.get("START_OFF", "0") != "0", "not with START_OFF")
 @cocotb.test()
 async def test_other_domain_pending_counts_as_gone(dut):
     """Domain 1 has a stop pending (target OFF, mask 0): it no longer counts as able to wake domain 0, so
     domain 0's stop with mask 0 is refused (two harts stopping at once cannot both succeed)"""
-    if os.environ.get("START_OFF", "0") != "0":
-        return
     p = await setup(dut)
     await p.write(0x80 + MASK, 0)
     await p.write(0x80 + TARGET, OFF)
@@ -454,12 +442,11 @@ async def test_other_domain_pending_counts_as_gone(dut):
     assert (await p.status(0))["deny"] == 2
 
 
+@common.skip_when(lambda: os.environ.get("START_OFF", "0") == "0", "START_OFF only")
 @cocotb.test()
 async def test_start_off_harts_wait_for_hart_start(dut):
     """START_OFF: domain 1 leaves the reset asleep in OFF (isolated, clocks off, in reset); lines do not wake
     it; a target write of 0 does, through the reset and ONLINE, with status.warm"""
-    if os.environ.get("START_OFF", "0") == "0":
-        return
     p = await setup(dut)
     assert p.ctl(0) == RUNNING
     assert p.ctl(1) == (1, 0, 0, 0, 0, 0, 0)

@@ -3,6 +3,8 @@
 The design is [docs/design/caches-power.md](../caches-power.md) (ADR 022, ADR 023). One plan per step; each
 ends in software that works and is tested on its own, and each builds on the one before.
 
+![Stage 2 step by step](../../img/stage2-steps.svg)
+
 | Step | Plan | Result |
 |---|---|---|
 | 4.1 | [Caches for one core](4.1-caches-one-core.md) | L1I, L1D, one L2 bank; every regression through the caches; `soc_flat` kept as the reference |

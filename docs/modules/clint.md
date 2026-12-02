@@ -4,6 +4,8 @@ The machine timer and the software interrupts of every hart ([ADR 020](../adr/02
 the SoC it sits at `0x0200_0000` ([ADR 019](../adr/019-soc-architecture.md)); the register offsets are
 those of the SiFive CLINT, which Spike and QEMU also use, so the same program runs on all three.
 
+![The CLINT](../img/clint.svg)
+
 ## Registers
 
 | Offset | Register | Width | Reset | Description |

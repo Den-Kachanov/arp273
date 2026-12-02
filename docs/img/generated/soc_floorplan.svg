@@ -1,147 +1,348 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1670" height="1196" viewBox="0 0 1670 1196" font-family="sans-serif">
-<rect width="1670" height="1196" fill="#ffffff"/>
-<text x="150" y="38" font-size="22" font-weight="bold" fill="#222">Floorplan estimate of soc_top (XLEN = 64): 914 x 850 um, 0.778 mm2</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1426" viewBox="0 0 1920 1426" font-family="sans-serif">
+<rect width="1920" height="1426" fill="#ffffff"/>
+<text x="150" y="38" font-size="22" font-weight="bold" fill="#222">Floorplan estimate of soc_flat (XLEN = 64): 918 x 852 um, 0.782 mm2</text>
 <text x="150" y="60" font-size="13" fill="#555">Area from transistor counts (Yosys, abc -g cmos2) x 3.75 um2 per NAND2 (sky130 hd) / 70% utilisation; slicing floorplan by simulated annealing; an estimate, not a layout</text>
-<rect x="150.0" y="190.0" width="900.0" height="837.0" fill="#20262e" stroke="#c9a227" stroke-width="3"/>
-<rect x="152.0" y="204.4" width="408.3" height="820.6" fill="#4e79a7" fill-opacity="0.3" stroke="#4e79a7" stroke-width="3"/>
-<rect x="151.5" y="734.9" width="406.7" height="290.5" fill="#9ecae9" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
-<rect x="151.5" y="689.8" width="19.5" height="42.1" fill="#b6992d" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
-<rect x="151.5" y="669.2" width="17.6" height="17.6" fill="#79706e" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
-<rect x="174.0" y="609.2" width="122.4" height="122.7" fill="#86bcb6" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
-<rect x="299.3" y="613.7" width="166.2" height="118.2" fill="#ff9d9a" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
-<rect x="468.6" y="608.9" width="85.0" height="123.1" fill="#f1ce63" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
-<rect x="174.0" y="413.4" width="386.8" height="192.5" fill="#ffbe7d" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
-<rect x="151.5" y="351.0" width="84.0" height="59.3" fill="#d4a6c8" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
-<rect x="151.5" y="317.9" width="62.9" height="30.1" fill="#d7b5a6" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
-<rect x="151.5" y="255.6" width="84.0" height="59.3" fill="#fabfd2" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
-<rect x="238.5" y="253.3" width="316.1" height="157.0" fill="#8cd17d" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
-<rect x="564.3" y="332.2" width="483.7" height="692.7" fill="#f28e2b" fill-opacity="0.3" stroke="#f28e2b" stroke-width="3"/>
-<rect x="563.8" y="901.8" width="84.6" height="123.6" fill="#f1ce63" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
-<rect x="563.8" y="698.8" width="97.3" height="200.0" fill="#ff9d9a" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
-<rect x="563.8" y="624.7" width="70.2" height="71.1" fill="#d4a6c8" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
-<rect x="637.0" y="653.5" width="19.4" height="42.3" fill="#b6992d" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
-<rect x="664.1" y="635.6" width="191.1" height="389.8" fill="#ffbe7d" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
-<rect x="858.2" y="939.9" width="58.3" height="85.6" fill="#fabfd2" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
-<rect x="858.2" y="906.7" width="62.7" height="30.2" fill="#d7b5a6" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
-<rect x="858.2" y="892.0" width="26.0" height="11.7" fill="#79706e" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
-<rect x="923.9" y="902.1" width="121.9" height="123.3" fill="#86bcb6" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
-<rect x="858.2" y="620.3" width="185.0" height="268.7" fill="#8cd17d" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
-<rect x="563.8" y="373.5" width="484.7" height="243.7" fill="#9ecae9" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
-<rect x="760.0" y="192.0" width="276.5" height="136.2" fill="#59a14f" fill-opacity="0.85" stroke="#111" stroke-width="1"/>
-<rect x="564.3" y="197.4" width="130.8" height="130.8" fill="#e15759" fill-opacity="0.85" stroke="#111" stroke-width="1"/>
-<rect x="699.1" y="262.5" width="30.9" height="65.8" fill="#76b7b2" fill-opacity="0.85" stroke="#111" stroke-width="1"/>
-<rect x="734.0" y="231.2" width="22.0" height="47.9" fill="#edc948" fill-opacity="0.85" stroke="#111" stroke-width="1"/>
-<rect x="734.0" y="283.2" width="20.5" height="45.1" fill="#b07aa1" fill-opacity="0.85" stroke="#111" stroke-width="1"/>
-<line x1="356.1" y1="614.7" x2="581.1" y2="190.0" stroke="#ffffff" stroke-opacity="0.35" stroke-width="2.2" stroke-linecap="round"/>
-<text x="468.6" y="406.3" font-size="11" text-anchor="middle" fill="#fff" stroke="#20262e" stroke-width="3" paint-order="stroke">1</text>
-<line x1="356.1" y1="614.7" x2="689.1" y2="190.0" stroke="#ffffff" stroke-opacity="0.35" stroke-width="2.2" stroke-linecap="round"/>
-<text x="522.6" y="406.3" font-size="11" text-anchor="middle" fill="#fff" stroke="#20262e" stroke-width="3" paint-order="stroke">1</text>
-<line x1="806.1" y1="678.6" x2="581.1" y2="190.0" stroke="#ffffff" stroke-opacity="0.35" stroke-width="2.2" stroke-linecap="round"/>
-<text x="693.6" y="438.3" font-size="11" text-anchor="middle" fill="#fff" stroke="#20262e" stroke-width="3" paint-order="stroke">1</text>
-<line x1="806.1" y1="678.6" x2="689.1" y2="190.0" stroke="#ffffff" stroke-opacity="0.35" stroke-width="2.2" stroke-linecap="round"/>
-<text x="747.6" y="438.3" font-size="11" text-anchor="middle" fill="#fff" stroke="#20262e" stroke-width="3" paint-order="stroke">1</text>
-<line x1="629.7" y1="262.8" x2="797.1" y2="190.0" stroke="#ffffff" stroke-opacity="0.55" stroke-width="2.2" stroke-linecap="round"/>
-<text x="713.4" y="230.4" font-size="11" text-anchor="middle" fill="#fff" stroke="#20262e" stroke-width="3" paint-order="stroke">1</text>
-<line x1="629.7" y1="262.8" x2="356.1" y2="614.7" stroke="#ffffff" stroke-opacity="0.35" stroke-width="3.0" stroke-linecap="round"/>
-<text x="492.9" y="442.7" font-size="11" text-anchor="middle" fill="#fff" stroke="#20262e" stroke-width="3" paint-order="stroke">2</text>
-<line x1="629.7" y1="262.8" x2="806.1" y2="678.6" stroke="#ffffff" stroke-opacity="0.35" stroke-width="3.0" stroke-linecap="round"/>
-<text x="717.9" y="474.7" font-size="11" text-anchor="middle" fill="#fff" stroke="#20262e" stroke-width="3" paint-order="stroke">2</text>
-<line x1="629.7" y1="262.8" x2="745.0" y2="255.2" stroke="#ffffff" stroke-opacity="0.55" stroke-width="9.3" stroke-linecap="round"/>
-<text x="687.3" y="263.0" font-size="11" text-anchor="middle" fill="#fff" stroke="#20262e" stroke-width="3" paint-order="stroke">67</text>
-<line x1="898.2" y1="260.1" x2="629.7" y2="262.8" stroke="#ffffff" stroke-opacity="0.55" stroke-width="9.9" stroke-linecap="round"/>
-<text x="764.0" y="265.5" font-size="11" text-anchor="middle" fill="#fff" stroke="#20262e" stroke-width="3" paint-order="stroke">89</text>
-<line x1="714.6" y1="295.4" x2="629.7" y2="262.8" stroke="#ffffff" stroke-opacity="0.55" stroke-width="9.9" stroke-linecap="round"/>
-<text x="672.1" y="283.1" font-size="11" text-anchor="middle" fill="#fff" stroke="#20262e" stroke-width="3" paint-order="stroke">89</text>
-<line x1="356.1" y1="614.7" x2="806.1" y2="678.6" stroke="#ffffff" stroke-opacity="0.35" stroke-width="10.0" stroke-linecap="round"/>
-<text x="581.1" y="650.6" font-size="11" text-anchor="middle" fill="#fff" stroke="#20262e" stroke-width="3" paint-order="stroke">96</text>
-<line x1="744.3" y1="305.7" x2="356.1" y2="614.7" stroke="#ffffff" stroke-opacity="0.35" stroke-width="10.1" stroke-linecap="round"/>
-<text x="550.2" y="464.2" font-size="11" text-anchor="middle" fill="#fff" stroke="#20262e" stroke-width="3" paint-order="stroke">99</text>
-<line x1="744.3" y1="305.7" x2="806.1" y2="678.6" stroke="#ffffff" stroke-opacity="0.35" stroke-width="10.1" stroke-linecap="round"/>
-<text x="775.2" y="496.2" font-size="11" text-anchor="middle" fill="#fff" stroke="#20262e" stroke-width="3" paint-order="stroke">99</text>
-<line x1="744.3" y1="305.7" x2="905.1" y2="190.0" stroke="#ffffff" stroke-opacity="0.55" stroke-width="10.1" stroke-linecap="round"/>
-<text x="824.7" y="251.9" font-size="11" text-anchor="middle" fill="#fff" stroke="#20262e" stroke-width="3" paint-order="stroke">99</text>
-<line x1="898.2" y1="260.1" x2="745.0" y2="255.2" stroke="#ffffff" stroke-opacity="0.55" stroke-width="10.4" stroke-linecap="round"/>
-<text x="821.6" y="261.7" font-size="11" text-anchor="middle" fill="#fff" stroke="#20262e" stroke-width="3" paint-order="stroke">115</text>
-<line x1="714.6" y1="295.4" x2="745.0" y2="255.2" stroke="#ffffff" stroke-opacity="0.55" stroke-width="10.4" stroke-linecap="round"/>
-<text x="729.8" y="279.3" font-size="11" text-anchor="middle" fill="#fff" stroke="#20262e" stroke-width="3" paint-order="stroke">115</text>
-<line x1="356.1" y1="614.7" x2="1050.0" y2="646.6" stroke="#ffffff" stroke-opacity="0.35" stroke-width="10.6" stroke-linecap="round"/>
-<text x="703.1" y="634.6" font-size="11" text-anchor="middle" fill="#fff" stroke="#20262e" stroke-width="3" paint-order="stroke">128</text>
-<line x1="806.1" y1="678.6" x2="1050.0" y2="646.6" stroke="#ffffff" stroke-opacity="0.35" stroke-width="10.6" stroke-linecap="round"/>
-<text x="928.1" y="666.6" font-size="11" text-anchor="middle" fill="#fff" stroke="#20262e" stroke-width="3" paint-order="stroke">128</text>
-<line x1="898.2" y1="260.1" x2="714.6" y2="295.4" stroke="#ffffff" stroke-opacity="0.55" stroke-width="10.9" stroke-linecap="round"/>
-<text x="806.4" y="281.7" font-size="11" text-anchor="middle" fill="#fff" stroke="#20262e" stroke-width="3" paint-order="stroke">144</text>
-<line x1="898.2" y1="260.1" x2="905.1" y2="190.0" stroke="#ffffff" stroke-opacity="0.55" stroke-width="11.6" stroke-linecap="round"/>
-<text x="901.7" y="229.1" font-size="11" text-anchor="middle" fill="#fff" stroke="#20262e" stroke-width="3" paint-order="stroke">204</text>
-<line x1="714.6" y1="295.4" x2="356.1" y2="614.7" stroke="#ffffff" stroke-opacity="0.35" stroke-width="11.6" stroke-linecap="round"/>
-<text x="535.4" y="459.0" font-size="11" text-anchor="middle" fill="#fff" stroke="#20262e" stroke-width="3" paint-order="stroke">210</text>
-<line x1="714.6" y1="295.4" x2="806.1" y2="678.6" stroke="#ffffff" stroke-opacity="0.35" stroke-width="11.6" stroke-linecap="round"/>
-<text x="760.4" y="491.0" font-size="11" text-anchor="middle" fill="#fff" stroke="#20262e" stroke-width="3" paint-order="stroke">210</text>
-<line x1="356.1" y1="614.7" x2="150.0" y2="646.6" stroke="#ffffff" stroke-opacity="0.35" stroke-width="12.4" stroke-linecap="round"/>
-<text x="253.1" y="634.6" font-size="11" text-anchor="middle" fill="#fff" stroke="#20262e" stroke-width="3" paint-order="stroke">305</text>
-<line x1="806.1" y1="678.6" x2="150.0" y2="646.6" stroke="#ffffff" stroke-opacity="0.35" stroke-width="12.4" stroke-linecap="round"/>
-<text x="478.1" y="666.6" font-size="11" text-anchor="middle" fill="#fff" stroke="#20262e" stroke-width="3" paint-order="stroke">305</text>
-<text x="354.8" y="884.2" font-size="13" text-anchor="middle" fill="#111">regfile</text>
-<text x="235.2" y="674.6" font-size="13" text-anchor="middle" fill="#111">alu</text>
-<text x="382.5" y="676.8" font-size="13" text-anchor="middle" fill="#111">csr</text>
-<text x="511.0" y="674.4" font-size="10" text-anchor="middle" fill="#111">perf_counters</text>
-<text x="367.4" y="513.6" font-size="13" text-anchor="middle" fill="#111">core_pipe logic</text>
-<text x="193.5" y="384.7" font-size="13" text-anchor="middle" fill="#111">lsu_mem</text>
-<text x="193.5" y="289.3" font-size="13" text-anchor="middle" fill="#111">lsu_wb</text>
-<text x="396.5" y="335.9" font-size="13" text-anchor="middle" fill="#111">muldiv</text>
-<text x="606.1" y="967.6" font-size="10" text-anchor="middle" fill="#111">perf_counters</text>
-<text x="612.5" y="802.8" font-size="13" text-anchor="middle" fill="#111">csr</text>
-<text x="598.9" y="664.3" font-size="13" text-anchor="middle" fill="#111">lsu_mem</text>
-<text x="759.7" y="834.6" font-size="13" text-anchor="middle" fill="#111">core_pipe logic</text>
-<text x="887.4" y="986.7" font-size="13" text-anchor="middle" fill="#111">lsu_wb</text>
-<text x="984.8" y="967.8" font-size="13" text-anchor="middle" fill="#111">alu</text>
-<text x="950.7" y="758.6" font-size="13" text-anchor="middle" fill="#111">muldiv</text>
-<text x="806.1" y="499.4" font-size="13" text-anchor="middle" fill="#111">regfile</text>
-<text x="160.0" y="224.4" font-size="17" font-weight="bold" fill="#fff" stroke="#111" stroke-width="3" paint-order="stroke">hart0_core  351.0k um2</text>
-<text x="572.3" y="352.2" font-size="17" font-weight="bold" fill="#fff" stroke="#111" stroke-width="3" paint-order="stroke">hart1_core  350.8k um2</text>
-<text x="898.2" y="258.1" font-size="20" font-weight="bold" text-anchor="middle" fill="#fff" stroke="#111" stroke-width="3" paint-order="stroke">amo_unit</text>
-<text x="898.2" y="278.1" font-size="15" text-anchor="middle" fill="#fff" stroke="#111" stroke-width="3" paint-order="stroke">40.6k um2</text>
-<text x="629.7" y="260.8" font-size="19" font-weight="bold" text-anchor="middle" fill="#fff" stroke="#111" stroke-width="3" paint-order="stroke">clint</text>
-<text x="629.7" y="279.8" font-size="14" text-anchor="middle" fill="#fff" stroke="#111" stroke-width="3" paint-order="stroke">18.8k um2</text>
-<text x="714.6" y="299.4" font-size="10" font-weight="bold" text-anchor="middle" fill="#fff" stroke="#111" stroke-width="2.5" paint-order="stroke">arb</text>
-<text x="745.0" y="259.2" font-size="10" font-weight="bold" text-anchor="middle" fill="#fff" stroke="#111" stroke-width="2.5" paint-order="stroke">glu</text>
-<text x="744.3" y="309.7" font-size="10" font-weight="bold" text-anchor="middle" fill="#fff" stroke="#111" stroke-width="2.5" paint-order="stroke">arb</text>
-<rect x="141.0" y="637.6" width="18" height="18" fill="#c9a227" stroke="#111"/>
-<text x="136.0" y="650.6" font-size="12" text-anchor="end" fill="#222">commit (610 bits)</text>
-<rect x="572.1" y="181.0" width="18" height="18" fill="#c9a227" stroke="#111"/>
-<text x="581.1" y="176.0" font-size="12" text-anchor="middle" fill="#222">irq (2 bits)</text>
-<rect x="896.1" y="181.0" width="18" height="18" fill="#c9a227" stroke="#111"/>
-<text x="905.1" y="176.0" font-size="12" text-anchor="middle" fill="#222">mem (303 bits)</text>
-<rect x="1041.0" y="637.6" width="18" height="18" fill="#c9a227" stroke="#111"/>
-<text x="1064.0" y="650.6" font-size="12" text-anchor="start" fill="#222">perf (256 bits)</text>
-<rect x="788.1" y="181.0" width="18" height="18" fill="#c9a227" stroke="#111"/>
-<text x="797.1" y="176.0" font-size="12" text-anchor="middle" fill="#222">tick (1 bits)</text>
-<rect x="680.1" y="181.0" width="18" height="18" fill="#c9a227" stroke="#111"/>
-<text x="689.1" y="176.0" font-size="12" text-anchor="middle" fill="#222">trap (2 bits)</text>
-<text x="1210" y="190" font-size="15" font-weight="bold" fill="#222">Block     transistors    GE    area um2    share</text>
-<rect x="1210" y="202" width="12" height="12" fill="#4e79a7"/><text x="1228" y="214" font-size="13" fill="#222" xml:space="preserve">hart0_core      262,086   65,522    351,008   45.8%</text>
-<rect x="1228" y="224" width="10" height="10" fill="#9ecae9"/><text x="1244" y="234" font-size="12" fill="#444" xml:space="preserve">regfile                      136,441   38.9% of hart0_core</text>
-<rect x="1228" y="244" width="10" height="10" fill="#ffbe7d"/><text x="1244" y="254" font-size="12" fill="#444" xml:space="preserve">core_pipe logic                86,470   24.6% of hart0_core</text>
-<rect x="1228" y="264" width="10" height="10" fill="#8cd17d"/><text x="1244" y="274" font-size="12" fill="#444" xml:space="preserve">muldiv                        57,932   16.5% of hart0_core</text>
-<rect x="1228" y="284" width="10" height="10" fill="#ff9d9a"/><text x="1244" y="294" font-size="12" fill="#444" xml:space="preserve">csr                           23,277    6.6% of hart0_core</text>
-<rect x="1228" y="304" width="10" height="10" fill="#86bcb6"/><text x="1244" y="314" font-size="12" fill="#444" xml:space="preserve">alu                           17,885    5.1% of hart0_core</text>
-<rect x="1228" y="324" width="10" height="10" fill="#f1ce63"/><text x="1244" y="334" font-size="12" fill="#444" xml:space="preserve">perf_counters                 12,584    3.6% of hart0_core</text>
-<rect x="1228" y="344" width="10" height="10" fill="#d4a6c8"/><text x="1244" y="354" font-size="12" fill="#444" xml:space="preserve">lsu_mem                        6,155    1.8% of hart0_core</text>
-<rect x="1228" y="364" width="10" height="10" fill="#fabfd2"/><text x="1244" y="374" font-size="12" fill="#444" xml:space="preserve">lsu_wb                         6,155    1.8% of hart0_core</text>
-<rect x="1228" y="384" width="10" height="10" fill="#d7b5a6"/><text x="1244" y="394" font-size="12" fill="#444" xml:space="preserve">branch_unit                    2,475    0.7% of hart0_core</text>
-<rect x="1228" y="404" width="10" height="10" fill="#b6992d"/><text x="1244" y="414" font-size="12" fill="#444" xml:space="preserve">decoder                        1,152    0.3% of hart0_core</text>
-<rect x="1228" y="424" width="10" height="10" fill="#79706e"/><text x="1244" y="434" font-size="12" fill="#444" xml:space="preserve">imm_gen                          482    0.1% of hart0_core</text>
-<rect x="1210" y="466" width="12" height="12" fill="#f28e2b"/><text x="1228" y="478" font-size="13" fill="#222" xml:space="preserve">hart1_core      261,944   65,486    350,818   45.8%</text>
-<rect x="1210" y="488" width="12" height="12" fill="#59a14f"/><text x="1228" y="500" font-size="13" fill="#222" xml:space="preserve">amo_unit         30,322    7,580     40,610    5.3%</text>
-<rect x="1210" y="510" width="12" height="12" fill="#e15759"/><text x="1228" y="522" font-size="13" fill="#222" xml:space="preserve">clint            14,012    3,503     18,766    2.4%</text>
-<rect x="1210" y="532" width="12" height="12" fill="#76b7b2"/><text x="1228" y="544" font-size="13" fill="#222" xml:space="preserve">arb_d             1,876      469      2,512    0.3%  [arb]</text>
-<rect x="1210" y="554" width="12" height="12" fill="#edc948"/><text x="1228" y="566" font-size="13" fill="#222" xml:space="preserve">glue              1,040      260      1,393    0.2%  [glu]</text>
-<rect x="1210" y="576" width="12" height="12" fill="#b07aa1"/><text x="1228" y="588" font-size="13" fill="#222" xml:space="preserve">arb_i               928      232      1,243    0.2%  [arb]</text>
-<text x="1210" y="624" font-size="12" fill="#444">blocks: 0.766 mm2; die: 0.778 mm2 (whitespace 1%)</text>
-<text x="1210" y="642" font-size="12" fill="#444">bus length: 979 bit-mm (bits x Manhattan distance)</text>
-<text x="1210" y="660" font-size="12" fill="#444">buses: 24, 2511 bit connections; clk, rst and nets</text>
-<text x="1210" y="678" font-size="12" fill="#444">reaching more than 6 blocks are global, not drawn</text>
-<text x="1210" y="696" font-size="12" fill="#444">top-level ports: 1174 bits in 6 groups</text>
-<text x="1210" y="714" font-size="12" fill="#444">regfile: flip-flops here; on silicon a memory macro would be smaller</text>
-<text x="1210" y="732" font-size="12" fill="#444">translucent blocks are opened: their parts are drawn inside</text>
-<text x="1210" y="750" font-size="12" fill="#444">generated by scripts/floorplan.py from the RTL</text>
+<rect x="150.0" y="190.0" width="1150.0" height="1066.5" fill="#20262e" stroke="#c9a227" stroke-width="3"/>
+<rect x="161.0" y="213.8" width="504.8" height="1031.7" fill="#4e79a7" fill-opacity="0.3" stroke="#4e79a7" stroke-width="3"/>
+<rect x="156.5" y="889.5" width="513.8" height="360.5" fill="#9ecae9" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
+<rect x="156.5" y="780.9" width="63.6" height="95.6" fill="#d4a6c8" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
+<rect x="233.1" y="763.6" width="240.8" height="112.9" fill="#ff9d9a" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
+<rect x="486.9" y="763.7" width="164.6" height="112.9" fill="#f1ce63" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
+<rect x="156.5" y="515.1" width="487.8" height="235.5" fill="#ffbe7d" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
+<rect x="657.0" y="726.3" width="6.3" height="24.7" fill="#79706e" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
+<rect x="156.5" y="290.1" width="100.4" height="212.0" fill="#86bcb6" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
+<rect x="269.9" y="272.5" width="329.2" height="229.6" fill="#8cd17d" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
+<rect x="612.1" y="431.3" width="29.2" height="70.8" fill="#d7b5a6" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
+<rect x="654.3" y="457.9" width="15.8" height="44.2" fill="#b6992d" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
+<rect x="612.1" y="302.8" width="51.7" height="115.5" fill="#fabfd2" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
+<rect x="687.8" y="377.3" width="601.2" height="868.2" fill="#f28e2b" fill-opacity="0.3" stroke="#f28e2b" stroke-width="3"/>
+<rect x="683.3" y="858.5" width="189.4" height="391.5" fill="#8cd17d" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
+<rect x="683.3" y="750.3" width="62.8" height="95.2" fill="#d4a6c8" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
+<rect x="759.1" y="775.0" width="28.8" height="70.6" fill="#d7b5a6" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
+<rect x="801.0" y="750.3" width="62.8" height="95.2" fill="#fabfd2" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
+<rect x="885.7" y="1206.0" width="15.5" height="44.0" fill="#b6992d" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
+<rect x="914.2" y="1053.1" width="92.0" height="196.9" fill="#f1ce63" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
+<rect x="1019.3" y="1051.9" width="134.8" height="198.1" fill="#ff9d9a" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
+<rect x="1167.1" y="1073.5" width="119.7" height="176.5" fill="#86bcb6" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
+<rect x="913.8" y="1033.1" width="24.7" height="6.2" fill="#79706e" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
+<rect x="885.7" y="737.5" width="401.7" height="283.0" fill="#ffbe7d" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
+<rect x="683.3" y="426.2" width="610.2" height="298.4" fill="#9ecae9" fill-opacity="0.55" stroke="#111" stroke-opacity="0.6" stroke-width="0.8"/>
+<rect x="934.9" y="201.0" width="330.5" height="154.3" fill="#59a14f" fill-opacity="0.85" stroke="#111" stroke-width="1"/>
+<rect x="687.8" y="205.8" width="149.5" height="149.5" fill="#e15759" fill-opacity="0.85" stroke="#111" stroke-width="1"/>
+<rect x="859.3" y="288.5" width="22.4" height="66.8" fill="#76b7b2" fill-opacity="0.85" stroke="#111" stroke-width="1"/>
+<rect x="858.6" y="254.7" width="45.6" height="12.5" fill="#edc948" fill-opacity="0.85" stroke="#111" stroke-width="1"/>
+<rect x="902.5" y="313.6" width="11.6" height="42.8" fill="#b07aa1" fill-opacity="0.85" stroke="#111" stroke-width="1"/>
+<polyline points="1086.7,1022.0 1086.5,1050.4" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="15.0" stroke-linejoin="round"/>
+<polyline points="988.4,736.0 988.4,731.0 1086.5,731.0 1086.5,726.0" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="11.9" stroke-linejoin="round"/>
+<polyline points="884.2,1014.6 879.2,1014.6 879.2,879.0 874.2,879.0" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="11.8" stroke-linejoin="round"/>
+<polyline points="1173.0,1072.0 1173.0,1047.0 1227.0,1047.0 1227.0,1022.0" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="11.7" stroke-linejoin="round"/>
+<polyline points="1017.8,1151.5 1012.8,1151.5 1012.8,1151.0 1007.8,1151.0" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="11.7" stroke-linejoin="round"/>
+<polyline points="884.2,797.9 874.7,797.9 874.7,840.2 865.3,840.2" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="10.6" stroke-linejoin="round"/>
+<polyline points="789.5,840.4 836.8,840.4 836.8,817.0 884.2,817.0" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="10.3" stroke-linejoin="round"/>
+<polyline points="778.0,847.0 778.0,852.0 773.5,852.0 773.5,857.0" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="10.3" stroke-linejoin="round"/>
+<polyline points="926.2,1022.0 926.2,1026.8 933.8,1026.8 933.8,1031.6" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="9.4" stroke-linejoin="round"/>
+<polyline points="884.2,807.5 815.9,807.5 815.9,836.0 747.6,836.0" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="8.6" stroke-linejoin="round"/>
+<polyline points="893.5,1022.0 893.5,1113.2 897.1,1113.2 897.1,1204.5" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="8.2" stroke-linejoin="round"/>
+<polyline points="902.7,1209.6 907.5,1209.6 907.5,1035.7 912.3,1035.7" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="7.3" stroke-linejoin="round"/>
+<polyline points="890.2,1204.5 890.2,965.3 893.5,965.3 893.5,726.0" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="5.7" stroke-linejoin="round"/>
+<polyline points="926.3,1031.6 926.2,726.0" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="5.7" stroke-linejoin="round"/>
+<polyline points="1017.8,1054.5 890.7,1054.5 890.7,842.9 747.6,842.9" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="5.2" stroke-linejoin="round"/>
+<polyline points="960.2,1022.0 960.2,1036.8 1003.8,1036.8 1003.8,1051.6" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="5.0" stroke-linejoin="round"/>
+<polyline points="1165.6,1075.8 1023.9,1075.8 1023.9,1161.7 874.2,1161.7" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="4.5" stroke-linejoin="round"/>
+<g><title>core_pipe logic -> csr: 215 bits; csr -> core_pipe logic: 199 bits</title><polyline points="1086.7,1022.0 1086.5,1050.4" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="12.0" stroke-linejoin="round"/></g>
+<polygon points="1086.5,1050.4 1077.1,1031.4 1096.1,1031.5" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<polygon points="1086.7,1022.0 1096.1,1041.0 1077.1,1040.9" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>core_pipe logic -> regfile: 80 bits; regfile -> core_pipe logic: 128 bits</title><polyline points="988.4,736.0 988.4,731.0 1086.5,731.0 1086.5,726.0" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="8.9" stroke-linejoin="round"/></g>
+<polygon points="1086.5,726.0 1094.5,742.0 1078.6,742.0" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<polygon points="988.4,736.0 980.5,720.1 996.4,720.1" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>core_pipe logic -> muldiv: 134 bits; muldiv -> core_pipe logic: 65 bits</title><polyline points="884.2,1014.6 879.2,1014.6 879.2,879.0 874.2,879.0" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="8.8" stroke-linejoin="round"/></g>
+<polygon points="874.2,879.0 890.0,871.1 890.0,886.9" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<polygon points="884.2,1014.6 868.5,1022.5 868.5,1006.7" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>alu -> core_pipe logic: 64 bits; core_pipe logic -> alu: 133 bits</title><polyline points="1173.0,1072.0 1173.0,1047.0 1227.0,1047.0 1227.0,1022.0" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="8.7" stroke-linejoin="round"/></g>
+<polygon points="1227.0,1022.0 1234.8,1037.7 1219.1,1037.7" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<polygon points="1173.0,1072.0 1165.1,1056.3 1180.8,1056.3" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>csr -> perf_counters: 66 bits; perf_counters -> csr: 128 bits</title><polyline points="1017.8,1151.5 1012.8,1151.5 1012.8,1151.0 1007.8,1151.0" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="8.7" stroke-linejoin="round"/></g>
+<polygon points="1007.8,1151.0 1023.4,1143.1 1023.4,1158.8" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<polygon points="1017.8,1151.5 1002.1,1159.4 1002.1,1143.7" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>core_pipe logic -> lsu_mem: 70 bits; lsu_mem -> core_pipe logic: 73 bits</title><polyline points="884.2,797.9 874.7,797.9 874.7,840.2 865.3,840.2" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="7.6" stroke-linejoin="round"/></g>
+<polygon points="865.3,840.2 879.8,832.9 879.8,847.5" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<polygon points="884.2,797.9 869.6,805.2 869.6,790.6" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>branch_unit -> core_pipe logic: 1 bits; core_pipe logic -> branch_unit: 131 bits</title><polyline points="789.5,840.4 836.8,840.4 836.8,817.0 884.2,817.0" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="7.3" stroke-linejoin="round"/></g>
+<polygon points="884.2,817.0 869.9,824.1 869.9,809.8" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<polygon points="789.5,840.4 803.8,833.2 803.8,847.5" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>branch_unit -> muldiv: 0 bits; muldiv -> branch_unit: 0 bits</title><polyline points="778.0,847.0 778.0,852.0 773.5,852.0 773.5,857.0" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="7.3" stroke-linejoin="round"/></g>
+<g><title>core_pipe logic -> imm_gen: 32 bits; imm_gen -> core_pipe logic: 64 bits</title><polyline points="926.2,1022.0 926.2,1026.8 933.8,1026.8 933.8,1031.6" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="6.4" stroke-linejoin="round"/></g>
+<polygon points="933.8,1031.6 927.1,1018.2 940.5,1018.2" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<polygon points="926.2,1022.0 932.9,1035.4 919.5,1035.4" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>core_pipe logic -> lsu_wb: 6 bits; lsu_wb -> core_pipe logic: 64 bits</title><polyline points="884.2,807.5 815.9,807.5 815.9,836.0 747.6,836.0" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="5.6" stroke-linejoin="round"/></g>
+<polygon points="747.6,836.0 760.2,829.7 760.2,842.3" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<polygon points="884.2,807.5 871.6,813.8 871.6,801.2" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>core_pipe logic -> decoder: 32 bits; decoder -> core_pipe logic: 26 bits</title><polyline points="893.5,1022.0 893.5,1113.2 897.1,1113.2 897.1,1204.5" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="5.2" stroke-linejoin="round"/></g>
+<polygon points="897.1,1204.5 891.0,1192.3 903.2,1192.3" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<polygon points="893.5,1022.0 899.6,1034.2 887.4,1034.2" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>decoder -> imm_gen: 3 bits; imm_gen -> decoder: 0 bits</title><polyline points="902.7,1209.6 907.5,1209.6 907.5,1035.7 912.3,1035.7" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="4.3" stroke-linejoin="round"/></g>
+<polygon points="912.3,1035.7 901.1,1041.3 901.1,1030.1" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>decoder -> regfile: 0 bits; regfile -> decoder: 0 bits</title><polyline points="890.2,1204.5 890.2,965.3 893.5,965.3 893.5,726.0" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="2.7" stroke-linejoin="round"/></g>
+<g><title>imm_gen -> regfile: 0 bits; regfile -> imm_gen: 0 bits</title><polyline points="926.3,1031.6 926.2,726.0" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="2.7" stroke-linejoin="round"/></g>
+<g><title>csr -> lsu_wb: 0 bits; lsu_wb -> csr: 0 bits</title><polyline points="1017.8,1054.5 890.7,1054.5 890.7,842.9 747.6,842.9" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="2.2" stroke-linejoin="round"/></g>
+<g><title>core_pipe logic -> perf_counters: 3 bits; perf_counters -> core_pipe logic: 0 bits</title><polyline points="960.2,1022.0 960.2,1036.8 1003.8,1036.8 1003.8,1051.6" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="2.0" stroke-linejoin="round"/></g>
+<polygon points="1003.8,1051.6 999.3,1042.6 1008.3,1042.6" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>alu -> muldiv: 0 bits; muldiv -> alu: 0 bits</title><polyline points="1165.6,1075.8 1023.9,1075.8 1023.9,1161.7 874.2,1161.7" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="1.6" stroke-linejoin="round"/></g>
+<text x="1086.6" y="1040.2" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">414</text>
+<text x="1037.5" y="735.0" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">208</text>
+<text x="879.2" y="950.8" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">199</text>
+<text x="1200.0" y="1051.0" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">197</text>
+<text x="1010.3" y="1155.0" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">194</text>
+<text x="874.7" y="823.1" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">143</text>
+<text x="860.5" y="821.0" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">132</text>
+<text x="778.0" y="853.5" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">131</text>
+<text x="930.0" y="1030.8" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">96</text>
+<text x="781.8" y="840.0" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">70</text>
+<text x="897.1" y="1162.9" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">58</text>
+<text x="907.5" y="1126.7" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">35</text>
+<text x="890.2" y="1088.9" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">10</text>
+<text x="926.2" y="882.8" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">10</text>
+<text x="890.7" y="952.7" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">5</text>
+<text x="982.0" y="1040.8" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">3</text>
+<text x="949.1" y="1165.7" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">1</text>
+<polyline points="353.5,752.1 353.5,757.1 400.4,757.1 400.4,762.1" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="15.0" stroke-linejoin="round"/>
+<polyline points="413.4,752.1 413.4,820.1 400.4,820.1 400.4,888.0" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="11.9" stroke-linejoin="round"/>
+<polyline points="434.5,513.6 434.5,508.6 400.4,508.6 400.4,503.6" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="11.8" stroke-linejoin="round"/>
+<polyline points="251.0,503.6 251.0,508.6 206.7,508.6 206.7,513.6" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="11.7" stroke-linejoin="round"/>
+<polyline points="475.4,820.1 485.4,820.1" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="11.7" stroke-linejoin="round"/>
+<polyline points="637.9,513.6 637.9,466.7 617.3,466.7 617.3,419.8" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="10.6" stroke-linejoin="round"/>
+<polyline points="617.2,503.6 617.2,508.6 626.7,508.6 626.7,513.6" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="10.3" stroke-linejoin="round"/>
+<polyline points="610.6,436.4 605.6,436.4 605.6,466.7 600.6,466.7" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="10.3" stroke-linejoin="round"/>
+<polyline points="645.8,738.6 650.6,738.6 650.6,731.0 655.5,731.0" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="9.4" stroke-linejoin="round"/>
+<polyline points="188.3,752.1 188.3,765.8 215.8,765.8 215.8,779.4" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="8.6" stroke-linejoin="round"/>
+<polyline points="645.8,519.2 649.3,519.2 649.3,498.0 652.8,498.0" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="8.2" stroke-linejoin="round"/>
+<polyline points="663.7,503.6 663.7,614.2 659.7,614.2 659.7,724.8" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="7.3" stroke-linejoin="round"/>
+<polyline points="657.2,503.6 657.2,695.8 665.9,695.8 665.9,888.0" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="5.7" stroke-linejoin="round"/>
+<polyline points="659.8,752.4 660.1,888.0" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="5.7" stroke-linejoin="round"/>
+<polyline points="231.6,828.7 226.6,828.7 226.6,820.1 221.6,820.1" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="5.2" stroke-linejoin="round"/>
+<polyline points="569.2,752.1 569.2,757.1 489.4,757.1 489.4,762.2" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="5.0" stroke-linejoin="round"/>
+<polyline points="258.4,387.3 263.4,387.3 263.4,396.1 268.4,396.1" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="4.5" stroke-linejoin="round"/>
+<g><title>core_pipe logic -> csr: 215 bits; csr -> core_pipe logic: 199 bits</title><polyline points="353.5,752.1 353.5,757.1 400.4,757.1 400.4,762.1" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="12.0" stroke-linejoin="round"/></g>
+<polygon points="400.4,762.1 390.9,743.1 409.9,743.1" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<polygon points="353.5,752.1 363.0,771.1 344.0,771.1" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>core_pipe logic -> regfile: 80 bits; regfile -> core_pipe logic: 128 bits</title><polyline points="413.4,752.1 413.4,820.1 400.4,820.1 400.4,888.0" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="8.9" stroke-linejoin="round"/></g>
+<polygon points="400.4,888.0 392.4,872.1 408.4,872.1" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<polygon points="413.4,752.1 421.4,768.0 405.5,768.0" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>core_pipe logic -> muldiv: 134 bits; muldiv -> core_pipe logic: 65 bits</title><polyline points="434.5,513.6 434.5,508.6 400.4,508.6 400.4,503.6" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="8.8" stroke-linejoin="round"/></g>
+<polygon points="400.4,503.6 408.3,519.4 392.5,519.4" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<polygon points="434.5,513.6 426.6,497.8 442.3,497.8" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>alu -> core_pipe logic: 64 bits; core_pipe logic -> alu: 133 bits</title><polyline points="251.0,503.6 251.0,508.6 206.7,508.6 206.7,513.6" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="8.7" stroke-linejoin="round"/></g>
+<polygon points="206.7,513.6 198.8,497.9 214.5,497.9" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<polygon points="251.0,503.6 258.9,519.3 243.1,519.3" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>csr -> perf_counters: 66 bits; perf_counters -> csr: 128 bits</title><polyline points="475.4,820.1 485.4,820.1" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="8.7" stroke-linejoin="round"/></g>
+<polygon points="485.4,820.1 469.8,827.9 469.7,812.3" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<polygon points="475.4,820.1 491.0,812.2 491.1,827.9" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>core_pipe logic -> lsu_mem: 70 bits; lsu_mem -> core_pipe logic: 73 bits</title><polyline points="637.9,513.6 637.9,466.7 617.3,466.7 617.3,419.8" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="7.6" stroke-linejoin="round"/></g>
+<polygon points="617.3,419.8 624.6,434.3 610.1,434.3" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<polygon points="637.9,513.6 630.6,499.0 645.2,499.0" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>branch_unit -> core_pipe logic: 1 bits; core_pipe logic -> branch_unit: 131 bits</title><polyline points="617.2,503.6 617.2,508.6 626.7,508.6 626.7,513.6" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="7.3" stroke-linejoin="round"/></g>
+<polygon points="626.7,513.6 619.5,499.3 633.8,499.3" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<polygon points="617.2,503.6 624.4,517.9 610.1,517.9" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>branch_unit -> muldiv: 0 bits; muldiv -> branch_unit: 0 bits</title><polyline points="610.6,436.4 605.6,436.4 605.6,466.7 600.6,466.7" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="7.3" stroke-linejoin="round"/></g>
+<g><title>core_pipe logic -> imm_gen: 32 bits; imm_gen -> core_pipe logic: 64 bits</title><polyline points="645.8,738.6 650.6,738.6 650.6,731.0 655.5,731.0" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="6.4" stroke-linejoin="round"/></g>
+<polygon points="655.5,731.0 642.1,737.6 642.1,724.3" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<polygon points="645.8,738.6 659.2,731.9 659.2,745.3" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>core_pipe logic -> lsu_wb: 6 bits; lsu_wb -> core_pipe logic: 64 bits</title><polyline points="188.3,752.1 188.3,765.8 215.8,765.8 215.8,779.4" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="5.6" stroke-linejoin="round"/></g>
+<polygon points="215.8,779.4 209.5,766.8 222.1,766.8" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<polygon points="188.3,752.1 194.6,764.7 182.0,764.7" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>core_pipe logic -> decoder: 32 bits; decoder -> core_pipe logic: 26 bits</title><polyline points="645.8,519.2 649.3,519.2 649.3,498.0 652.8,498.0" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="5.2" stroke-linejoin="round"/></g>
+<polygon points="652.8,498.0 640.6,504.1 640.6,491.9" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<polygon points="645.8,519.2 658.0,513.1 658.0,525.3" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>decoder -> imm_gen: 3 bits; imm_gen -> decoder: 0 bits</title><polyline points="663.7,503.6 663.7,614.2 659.7,614.2 659.7,724.8" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="4.3" stroke-linejoin="round"/></g>
+<polygon points="659.7,724.8 654.0,713.5 665.3,713.5" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>decoder -> regfile: 0 bits; regfile -> decoder: 0 bits</title><polyline points="657.2,503.6 657.2,695.8 665.9,695.8 665.9,888.0" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="2.7" stroke-linejoin="round"/></g>
+<g><title>imm_gen -> regfile: 0 bits; regfile -> imm_gen: 0 bits</title><polyline points="659.8,752.4 660.1,888.0" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="2.7" stroke-linejoin="round"/></g>
+<g><title>csr -> lsu_wb: 0 bits; lsu_wb -> csr: 0 bits</title><polyline points="231.6,828.7 226.6,828.7 226.6,820.1 221.6,820.1" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="2.2" stroke-linejoin="round"/></g>
+<g><title>core_pipe logic -> perf_counters: 3 bits; perf_counters -> core_pipe logic: 0 bits</title><polyline points="569.2,752.1 569.2,757.1 489.4,757.1 489.4,762.2" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="2.0" stroke-linejoin="round"/></g>
+<polygon points="489.4,762.2 484.9,753.2 493.8,753.2" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>alu -> muldiv: 0 bits; muldiv -> alu: 0 bits</title><polyline points="258.4,387.3 263.4,387.3 263.4,396.1 268.4,396.1" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="1.6" stroke-linejoin="round"/></g>
+<text x="377.0" y="761.1" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">414</text>
+<text x="413.4" y="790.1" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">208</text>
+<text x="417.4" y="512.6" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">199</text>
+<text x="228.8" y="512.6" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">197</text>
+<text x="480.4" y="824.1" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">194</text>
+<text x="637.9" y="494.1" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">143</text>
+<text x="621.9" y="512.6" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">132</text>
+<text x="605.6" y="455.5" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">131</text>
+<text x="650.6" y="738.8" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">96</text>
+<text x="202.1" y="769.8" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">70</text>
+<text x="649.3" y="512.6" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">58</text>
+<text x="659.7" y="673.5" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">35</text>
+<text x="657.2" y="603.7" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">10</text>
+<text x="660.0" y="824.2" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">10</text>
+<text x="226.6" y="828.4" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">5</text>
+<text x="529.3" y="761.1" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">3</text>
+<text x="263.4" y="395.7" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">1</text>
+<polyline points="685.8,770.5 150.0,770.5" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="13.6" stroke-linejoin="round"/>
+<polyline points="159.0,770.5 150.0,770.5" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="13.6" stroke-linejoin="round"/>
+<polyline points="876.2,357.3 876.2,366.3 870.5,366.3 870.5,375.3" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="12.0" stroke-linejoin="round"/>
+<polyline points="857.3,349.8 762.6,349.8 762.6,321.9 667.8,321.9" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="12.0" stroke-linejoin="round"/>
+<polyline points="1114.9,199.0 1114.9,190.0" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="11.9" stroke-linejoin="round"/>
+<polyline points="932.9,321.9 908.3,321.9 908.3,293.3 883.7,293.3" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="10.6" stroke-linejoin="round"/>
+<polyline points="1291.0,770.5 1300.0,770.5" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="10.2" stroke-linejoin="round"/>
+<polyline points="667.8,770.5 1300.0,770.5" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="10.2" stroke-linejoin="round"/>
+<polyline points="932.9,261.0 919.5,261.0 919.5,262.8 906.1,262.8" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="9.9" stroke-linejoin="round"/>
+<polyline points="877.3,286.5 877.3,277.8 870.5,277.8 870.5,269.2" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="9.9" stroke-linejoin="round"/>
+<polyline points="909.9,358.4 909.9,366.9 908.3,366.9 908.3,375.3" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="9.5" stroke-linejoin="round"/>
+<polyline points="900.5,352.2 784.2,352.2 784.2,335.0 667.8,335.0" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="9.5" stroke-linejoin="round"/>
+<polyline points="916.1,317.9 1015.5,317.9 1015.5,190.0 1114.9,190.0" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="9.5" stroke-linejoin="round"/>
+<polyline points="685.8,729.7 676.8,729.7 676.8,811.4 667.8,811.4" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="9.4" stroke-linejoin="round"/>
+<polyline points="932.9,280.5 886.1,280.5 886.1,278.1 839.3,278.1" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="9.2" stroke-linejoin="round"/>
+<polyline points="857.3,292.6 848.3,292.6 848.3,321.9 839.3,321.9" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="9.2" stroke-linejoin="round"/>
+<polyline points="839.3,261.0 847.9,261.0 847.9,263.5 856.6,263.5" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="8.5" stroke-linejoin="round"/>
+<polyline points="835.4,357.3 835.4,366.3 762.6,366.3 762.6,375.3" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="4.8" stroke-linejoin="round"/>
+<polyline points="685.8,353.4 676.8,353.4 676.8,280.5 667.8,280.5" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="4.8" stroke-linejoin="round"/>
+<polyline points="700.9,375.3 700.9,190.0" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="4.5" stroke-linejoin="round"/>
+<polyline points="838.9,375.3 838.9,190.0" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="4.5" stroke-linejoin="round"/>
+<polyline points="667.8,215.6 684.4,215.6 684.4,190.0 700.9,190.0" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="4.5" stroke-linejoin="round"/>
+<polyline points="667.8,220.1 753.4,220.1 753.4,190.0 838.9,190.0" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="4.5" stroke-linejoin="round"/>
+<polyline points="839.3,207.6 908.1,207.6 908.1,190.0 976.9,190.0" fill="none" stroke="#10151b" stroke-opacity="0.8" stroke-width="4.5" stroke-linejoin="round"/>
+<g><title>hart0_core -> io:commit: 305 bits; io:commit -> hart0_core: 0 bits</title><polyline points="685.8,770.5 150.0,770.5" fill="none" stroke="#f5d76e" stroke-opacity="0.95" stroke-width="10.6" stroke-linejoin="round"/></g>
+<polygon points="150.0,770.5 167.6,761.7 167.6,779.3" fill="#f5d76e" stroke="#10151b" stroke-width="1"/>
+<g><title>hart1_core -> io:commit: 305 bits; io:commit -> hart1_core: 0 bits</title><polyline points="159.0,770.5 150.0,770.5" fill="none" stroke="#f5d76e" stroke-opacity="0.95" stroke-width="10.6" stroke-linejoin="round"/></g>
+<polygon points="150.0,770.5 167.6,761.7 167.6,779.3" fill="#f5d76e" stroke="#10151b" stroke-width="1"/>
+<g><title>arb_d -> hart0_core: 66 bits; hart0_core -> arb_d: 144 bits</title><polyline points="876.2,357.3 876.2,366.3 870.5,366.3 870.5,375.3" fill="none" stroke="#ffffff" stroke-opacity="0.95" stroke-width="9.0" stroke-linejoin="round"/></g>
+<polygon points="870.5,375.3 862.5,359.3 878.5,359.3" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<polygon points="876.2,357.3 884.2,373.2 868.2,373.2" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>arb_d -> hart1_core: 66 bits; hart1_core -> arb_d: 144 bits</title><polyline points="857.3,349.8 762.6,349.8 762.6,321.9 667.8,321.9" fill="none" stroke="#ffffff" stroke-opacity="0.95" stroke-width="9.0" stroke-linejoin="round"/></g>
+<polygon points="667.8,321.9 683.8,313.9 683.8,329.9" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<polygon points="857.3,349.8 841.3,357.8 841.3,341.8" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>amo_unit -> io:mem: 138 bits; io:mem -> amo_unit: 66 bits</title><polyline points="1114.9,199.0 1114.9,190.0" fill="none" stroke="#f5d76e" stroke-opacity="0.95" stroke-width="8.9" stroke-linejoin="round"/></g>
+<polygon points="1114.9,190.0 1122.8,205.9 1107.0,205.9" fill="#f5d76e" stroke="#10151b" stroke-width="1"/>
+<polygon points="1114.9,199.0 1107.0,183.1 1122.8,183.1" fill="#f5d76e" stroke="#10151b" stroke-width="1"/>
+<g><title>amo_unit -> arb_d: 0 bits; arb_d -> amo_unit: 144 bits</title><polyline points="932.9,321.9 908.3,321.9 908.3,293.3 883.7,293.3" fill="none" stroke="#ffffff" stroke-opacity="0.95" stroke-width="7.6" stroke-linejoin="round"/></g>
+<polygon points="932.9,321.9 918.3,329.2 918.3,314.6" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>hart0_core -> io:perf: 128 bits; io:perf -> hart0_core: 0 bits</title><polyline points="1291.0,770.5 1300.0,770.5" fill="none" stroke="#f5d76e" stroke-opacity="0.95" stroke-width="7.2" stroke-linejoin="round"/></g>
+<polygon points="1300.0,770.5 1285.8,777.6 1285.8,763.4" fill="#f5d76e" stroke="#10151b" stroke-width="1"/>
+<g><title>hart1_core -> io:perf: 128 bits; io:perf -> hart1_core: 0 bits</title><polyline points="667.8,770.5 1300.0,770.5" fill="none" stroke="#f5d76e" stroke-opacity="0.95" stroke-width="7.2" stroke-linejoin="round"/></g>
+<polygon points="1300.0,770.5 1285.8,777.6 1285.8,763.4" fill="#f5d76e" stroke="#10151b" stroke-width="1"/>
+<g><title>amo_unit -> soc_flat logic: 66 bits; soc_flat logic -> amo_unit: 1 bits</title><polyline points="932.9,261.0 919.5,261.0 919.5,262.8 906.1,262.8" fill="none" stroke="#ffffff" stroke-opacity="0.95" stroke-width="6.9" stroke-linejoin="round"/></g>
+<polygon points="906.1,262.8 920.0,255.8 920.0,269.7" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<polygon points="932.9,261.0 919.0,267.9 919.0,254.0" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>arb_d -> soc_flat logic: 49 bits; soc_flat logic -> arb_d: 66 bits</title><polyline points="877.3,286.5 877.3,277.8 870.5,277.8 870.5,269.2" fill="none" stroke="#ffffff" stroke-opacity="0.95" stroke-width="6.9" stroke-linejoin="round"/></g>
+<polygon points="870.5,269.2 877.5,283.1 863.6,283.1" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<polygon points="877.3,286.5 870.3,272.6 884.2,272.6" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>arb_i -> hart0_core: 34 bits; hart0_core -> arb_i: 65 bits</title><polyline points="909.9,358.4 909.9,366.9 908.3,366.9 908.3,375.3" fill="none" stroke="#ffffff" stroke-opacity="0.95" stroke-width="6.5" stroke-linejoin="round"/></g>
+<polygon points="908.3,375.3 901.6,361.8 915.0,361.8" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<polygon points="909.9,358.4 916.6,371.9 903.1,371.9" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>arb_i -> hart1_core: 34 bits; hart1_core -> arb_i: 65 bits</title><polyline points="900.5,352.2 784.2,352.2 784.2,335.0 667.8,335.0" fill="none" stroke="#ffffff" stroke-opacity="0.95" stroke-width="6.5" stroke-linejoin="round"/></g>
+<polygon points="667.8,335.0 681.3,328.3 681.3,341.8" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<polygon points="900.5,352.2 887.0,358.9 887.0,345.5" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>arb_i -> io:mem: 65 bits; io:mem -> arb_i: 34 bits</title><polyline points="916.1,317.9 1015.5,317.9 1015.5,190.0 1114.9,190.0" fill="none" stroke="#f5d76e" stroke-opacity="0.95" stroke-width="6.5" stroke-linejoin="round"/></g>
+<polygon points="1114.9,190.0 1101.4,196.7 1101.4,183.3" fill="#f5d76e" stroke="#10151b" stroke-width="1"/>
+<polygon points="916.1,317.9 929.6,311.1 929.6,324.6" fill="#f5d76e" stroke="#10151b" stroke-width="1"/>
+<g><title>hart0_core -> hart1_core: 0 bits; hart1_core -> hart0_core: 0 bits</title><polyline points="685.8,729.7 676.8,729.7 676.8,811.4 667.8,811.4" fill="none" stroke="#ffffff" stroke-opacity="0.95" stroke-width="6.4" stroke-linejoin="round"/></g>
+<g><title>amo_unit -> clint: 0 bits; clint -> amo_unit: 0 bits</title><polyline points="932.9,280.5 886.1,280.5 886.1,278.1 839.3,278.1" fill="none" stroke="#ffffff" stroke-opacity="0.95" stroke-width="6.2" stroke-linejoin="round"/></g>
+<g><title>arb_d -> clint: 89 bits; clint -> arb_d: 0 bits</title><polyline points="857.3,292.6 848.3,292.6 848.3,321.9 839.3,321.9" fill="none" stroke="#ffffff" stroke-opacity="0.95" stroke-width="6.2" stroke-linejoin="round"/></g>
+<polygon points="839.3,321.9 852.5,315.3 852.5,328.5" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>clint -> soc_flat logic: 66 bits; soc_flat logic -> clint: 1 bits</title><polyline points="839.3,261.0 847.9,261.0 847.9,263.5 856.6,263.5" fill="none" stroke="#ffffff" stroke-opacity="0.95" stroke-width="5.5" stroke-linejoin="round"/></g>
+<polygon points="856.6,263.5 844.1,269.7 844.1,257.2" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<polygon points="839.3,261.0 851.8,254.7 851.8,267.2" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>clint -> hart0_core: 2 bits; hart0_core -> clint: 0 bits</title><polyline points="835.4,357.3 835.4,366.3 762.6,366.3 762.6,375.3" fill="none" stroke="#ffffff" stroke-opacity="0.95" stroke-width="1.8" stroke-linejoin="round"/></g>
+<polygon points="762.6,375.3 758.2,366.5 767.0,366.5" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>clint -> hart1_core: 2 bits; hart1_core -> clint: 0 bits</title><polyline points="685.8,353.4 676.8,353.4 676.8,280.5 667.8,280.5" fill="none" stroke="#ffffff" stroke-opacity="0.95" stroke-width="1.8" stroke-linejoin="round"/></g>
+<polygon points="667.8,280.5 676.6,276.1 676.6,284.9" fill="#ffffff" stroke="#10151b" stroke-width="1"/>
+<g><title>hart0_core -> io:irq: 0 bits; io:irq -> hart0_core: 1 bits</title><polyline points="700.9,375.3 700.9,190.0" fill="none" stroke="#f5d76e" stroke-opacity="0.95" stroke-width="1.6" stroke-linejoin="round"/></g>
+<polygon points="700.9,375.3 696.6,366.7 705.2,366.7" fill="#f5d76e" stroke="#10151b" stroke-width="1"/>
+<g><title>hart0_core -> io:trap: 1 bits; io:trap -> hart0_core: 0 bits</title><polyline points="838.9,375.3 838.9,190.0" fill="none" stroke="#f5d76e" stroke-opacity="0.95" stroke-width="1.6" stroke-linejoin="round"/></g>
+<polygon points="838.9,190.0 843.2,198.6 834.6,198.6" fill="#f5d76e" stroke="#10151b" stroke-width="1"/>
+<g><title>hart1_core -> io:irq: 0 bits; io:irq -> hart1_core: 1 bits</title><polyline points="667.8,215.6 684.4,215.6 684.4,190.0 700.9,190.0" fill="none" stroke="#f5d76e" stroke-opacity="0.95" stroke-width="1.6" stroke-linejoin="round"/></g>
+<polygon points="667.8,215.6 676.4,211.3 676.4,219.9" fill="#f5d76e" stroke="#10151b" stroke-width="1"/>
+<g><title>hart1_core -> io:trap: 1 bits; io:trap -> hart1_core: 0 bits</title><polyline points="667.8,220.1 753.4,220.1 753.4,190.0 838.9,190.0" fill="none" stroke="#f5d76e" stroke-opacity="0.95" stroke-width="1.6" stroke-linejoin="round"/></g>
+<polygon points="838.9,190.0 830.4,194.3 830.4,185.7" fill="#f5d76e" stroke="#10151b" stroke-width="1"/>
+<g><title>clint -> io:tick: 0 bits; io:tick -> clint: 1 bits</title><polyline points="839.3,207.6 908.1,207.6 908.1,190.0 976.9,190.0" fill="none" stroke="#f5d76e" stroke-opacity="0.95" stroke-width="1.6" stroke-linejoin="round"/></g>
+<polygon points="839.3,207.6 847.9,203.3 847.9,211.8" fill="#f5d76e" stroke="#10151b" stroke-width="1"/>
+<text x="417.9" y="774.5" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">305</text>
+<text x="154.5" y="774.5" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">305</text>
+<text x="870.5" y="374.8" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">210</text>
+<text x="715.2" y="325.9" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">210</text>
+<text x="1114.9" y="198.5" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">204</text>
+<text x="908.3" y="311.6" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">144</text>
+<text x="1295.5" y="774.5" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">128</text>
+<text x="983.9" y="774.5" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">128</text>
+<text x="926.2" y="265.0" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">115</text>
+<text x="870.5" y="277.5" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">115</text>
+<text x="908.3" y="375.1" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">99</text>
+<text x="842.3" y="356.2" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">99</text>
+<text x="1015.5" y="257.9" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">99</text>
+<text x="676.8" y="774.5" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">96</text>
+<text x="909.5" y="284.5" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">89</text>
+<text x="848.3" y="311.2" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">89</text>
+<text x="843.6" y="265.0" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">67</text>
+<text x="799.0" y="370.3" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">2</text>
+<text x="676.8" y="320.9" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">2</text>
+<text x="700.9" y="286.6" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">1</text>
+<text x="838.9" y="286.6" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">1</text>
+<text x="684.4" y="206.8" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">1</text>
+<text x="796.1" y="194.0" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">1</text>
+<text x="873.7" y="211.6" font-size="11" font-weight="bold" text-anchor="middle" fill="#10151b" stroke="#ffffff" stroke-width="3" paint-order="stroke">1</text>
+<text x="778.0" y="1058.3" font-size="13" text-anchor="middle" fill="#111">muldiv</text>
+<text x="714.7" y="801.9" font-size="13" text-anchor="middle" fill="#111">lsu_wb</text>
+<text x="832.4" y="801.9" font-size="13" text-anchor="middle" fill="#111">lsu_mem</text>
+<text x="960.2" y="1155.5" font-size="11" text-anchor="middle" fill="#111">perf_counters</text>
+<text x="1086.7" y="1155.0" font-size="13" text-anchor="middle" fill="#111">csr</text>
+<text x="1227.0" y="1165.7" font-size="13" text-anchor="middle" fill="#111">alu</text>
+<text x="1086.5" y="883.0" font-size="13" text-anchor="middle" fill="#111">core_pipe logic</text>
+<text x="988.4" y="579.3" font-size="13" text-anchor="middle" fill="#111">regfile</text>
+<text x="413.4" y="1073.8" font-size="13" text-anchor="middle" fill="#111">regfile</text>
+<text x="188.3" y="832.7" font-size="13" text-anchor="middle" fill="#111">lsu_wb</text>
+<text x="353.5" y="824.1" font-size="13" text-anchor="middle" fill="#111">csr</text>
+<text x="569.2" y="824.1" font-size="13" text-anchor="middle" fill="#111">perf_counters</text>
+<text x="400.4" y="636.9" font-size="13" text-anchor="middle" fill="#111">core_pipe logic</text>
+<text x="206.7" y="400.1" font-size="13" text-anchor="middle" fill="#111">alu</text>
+<text x="434.5" y="391.3" font-size="13" text-anchor="middle" fill="#111">muldiv</text>
+<text x="637.9" y="364.5" font-size="12" text-anchor="middle" fill="#111">lsu_mem</text>
+<text x="169.0" y="233.8" font-size="17" font-weight="bold" fill="#fff" stroke="#111" stroke-width="3" paint-order="stroke">hart1_core  353.9k um2</text>
+<text x="695.8" y="397.3" font-size="17" font-weight="bold" fill="#fff" stroke="#111" stroke-width="3" paint-order="stroke">hart0_core  353.7k um2</text>
+<text x="1100.2" y="276.1" font-size="20" font-weight="bold" text-anchor="middle" fill="#fff" stroke="#111" stroke-width="3" paint-order="stroke">amo_unit</text>
+<text x="1100.2" y="296.1" font-size="15" text-anchor="middle" fill="#fff" stroke="#111" stroke-width="3" paint-order="stroke">39.6k um2</text>
+<text x="762.6" y="278.5" font-size="20" font-weight="bold" text-anchor="middle" fill="#fff" stroke="#111" stroke-width="3" paint-order="stroke">clint</text>
+<text x="762.6" y="298.5" font-size="15" text-anchor="middle" fill="#fff" stroke="#111" stroke-width="3" paint-order="stroke">18.7k um2</text>
+<text x="870.5" y="325.9" font-size="10" font-weight="bold" text-anchor="middle" fill="#fff" stroke="#111" stroke-width="2.5" paint-order="stroke">arb</text>
+<text x="881.4" y="265.0" font-size="10" font-weight="bold" text-anchor="middle" fill="#fff" stroke="#111" stroke-width="2.5" paint-order="stroke">soc</text>
+<text x="908.3" y="339.0" font-size="10" font-weight="bold" text-anchor="middle" fill="#fff" stroke="#111" stroke-width="2.5" paint-order="stroke">arb</text>
+<rect x="141.0" y="761.5" width="18" height="18" fill="#c9a227" stroke="#111"/>
+<text x="136.0" y="774.5" font-size="12" text-anchor="end" fill="#222">commit (610 bits)</text>
+<rect x="691.9" y="181.0" width="18" height="18" fill="#c9a227" stroke="#111"/>
+<text x="700.9" y="176.0" font-size="12" text-anchor="middle" fill="#222">irq (2 bits)</text>
+<rect x="1105.9" y="181.0" width="18" height="18" fill="#c9a227" stroke="#111"/>
+<text x="1114.9" y="176.0" font-size="12" text-anchor="middle" fill="#222">mem (303 bits)</text>
+<rect x="1291.0" y="761.5" width="18" height="18" fill="#c9a227" stroke="#111"/>
+<text x="1314.0" y="774.5" font-size="12" text-anchor="start" fill="#222">perf (256 bits)</text>
+<rect x="967.9" y="181.0" width="18" height="18" fill="#c9a227" stroke="#111"/>
+<text x="976.9" y="176.0" font-size="12" text-anchor="middle" fill="#222">tick (1 bits)</text>
+<rect x="829.9" y="181.0" width="18" height="18" fill="#c9a227" stroke="#111"/>
+<text x="838.9" y="176.0" font-size="12" text-anchor="middle" fill="#222">trap (2 bits)</text>
+<text x="1460" y="190" font-size="15" font-weight="bold" fill="#222">Block     transistors    GE    area um2    share</text>
+<rect x="1460" y="202" width="12" height="12" fill="#4e79a7"/><text x="1478" y="214" font-size="13" fill="#222" xml:space="preserve">hart1_core      264,264   66,066    353,925   45.9%</text>
+<rect x="1478" y="224" width="10" height="10" fill="#9ecae9"/><text x="1494" y="234" font-size="12" fill="#444" xml:space="preserve">regfile                      137,470   38.8% of hart1_core</text>
+<rect x="1478" y="244" width="10" height="10" fill="#ffbe7d"/><text x="1494" y="254" font-size="12" fill="#444" xml:space="preserve">core_pipe logic                86,954   24.6% of hart1_core</text>
+<rect x="1478" y="264" width="10" height="10" fill="#8cd17d"/><text x="1494" y="274" font-size="12" fill="#444" xml:space="preserve">muldiv                        57,996   16.4% of hart1_core</text>
+<rect x="1478" y="284" width="10" height="10" fill="#ff9d9a"/><text x="1494" y="294" font-size="12" fill="#444" xml:space="preserve">csr                           22,331    6.3% of hart1_core</text>
+<rect x="1478" y="304" width="10" height="10" fill="#86bcb6"/><text x="1494" y="314" font-size="12" fill="#444" xml:space="preserve">alu                           17,821    5.0% of hart1_core</text>
+<rect x="1478" y="324" width="10" height="10" fill="#f1ce63"/><text x="1494" y="334" font-size="12" fill="#444" xml:space="preserve">perf_counters                 15,619    4.4% of hart1_core</text>
+<rect x="1478" y="344" width="10" height="10" fill="#fabfd2"/><text x="1494" y="354" font-size="12" fill="#444" xml:space="preserve">lsu_mem                        5,812    1.6% of hart1_core</text>
+<rect x="1478" y="364" width="10" height="10" fill="#d4a6c8"/><text x="1494" y="374" font-size="12" fill="#444" xml:space="preserve">lsu_wb                         5,812    1.6% of hart1_core</text>
+<rect x="1478" y="384" width="10" height="10" fill="#d7b5a6"/><text x="1494" y="394" font-size="12" fill="#444" xml:space="preserve">branch_unit                    2,475    0.7% of hart1_core</text>
+<rect x="1478" y="404" width="10" height="10" fill="#b6992d"/><text x="1494" y="414" font-size="12" fill="#444" xml:space="preserve">decoder                        1,152    0.3% of hart1_core</text>
+<rect x="1478" y="424" width="10" height="10" fill="#79706e"/><text x="1494" y="434" font-size="12" fill="#444" xml:space="preserve">imm_gen                          482    0.1% of hart1_core</text>
+<rect x="1460" y="466" width="12" height="12" fill="#f28e2b"/><text x="1478" y="478" font-size="13" fill="#222" xml:space="preserve">hart0_core      264,098   66,024    353,703   45.9%</text>
+<rect x="1460" y="488" width="12" height="12" fill="#59a14f"/><text x="1478" y="500" font-size="13" fill="#222" xml:space="preserve">amo_unit         29,578    7,394     39,613    5.1%</text>
+<rect x="1460" y="510" width="12" height="12" fill="#e15759"/><text x="1478" y="522" font-size="13" fill="#222" xml:space="preserve">clint            13,998    3,500     18,747    2.4%</text>
+<rect x="1460" y="532" width="12" height="12" fill="#76b7b2"/><text x="1478" y="544" font-size="13" fill="#222" xml:space="preserve">arb_d             1,876      469      2,512    0.3%  [arb]</text>
+<rect x="1460" y="554" width="12" height="12" fill="#edc948"/><text x="1478" y="566" font-size="13" fill="#222" xml:space="preserve">soc_flat logic    1,040      260      1,393    0.2%  [soc]</text>
+<rect x="1460" y="576" width="12" height="12" fill="#b07aa1"/><text x="1478" y="588" font-size="13" fill="#222" xml:space="preserve">arb_i               928      232      1,243    0.2%  [arb]</text>
+<text x="1460" y="624" font-size="12" fill="#444">blocks: 0.771 mm2; die: 0.782 mm2 (whitespace 1%)</text>
+<text x="1460" y="642" font-size="12" fill="#444">bus length: 982 bit-mm (bits x Manhattan distance)</text>
+<text x="1460" y="660" font-size="12" fill="#444">buses: 24, 2511 bit connections; clk, rst and nets</text>
+<text x="1460" y="678" font-size="12" fill="#444">reaching more than 6 blocks are global, not drawn</text>
+<text x="1460" y="696" font-size="12" fill="#444">top-level ports: 1174 bits in 6 groups</text>
+<text x="1460" y="714" font-size="12" fill="#444">regfile: flip-flops here; on silicon a memory macro would be smaller</text>
+<text x="1460" y="732" font-size="12" fill="#444">translucent blocks are opened: their parts are drawn inside</text>
+<text x="1460" y="750" font-size="12" fill="#444">generated by scripts/floorplan.py from the RTL</text>
 </svg>

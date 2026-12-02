@@ -39,7 +39,8 @@ The idle L2 bank (plan 6 Task 7): the clock pins an idle bank still drives after
 clockgate on l2_bank with the test geometry of 2 KiB, 4 ways, 5 agents: the full bank keeps its directory in
 flip-flops, which Yosys cannot map in reasonable memory, and a chip keeps it in an sram).
 
-Usage: power_states.py [--log build/pm_n2/idle.out] [--out docs/results/power-states.json]
+Usage: power_states.py [--log build/pm_n2/idle.out] [--out docs/results/power-states.json] [--commit HASH]
+(--commit: the commit the RTL and the programs were measured on, recorded in meta; run it on a clean tree)
 """
 
 import argparse
@@ -222,6 +223,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--log", default="build/pm_n2/idle.out")
     ap.add_argument("--out", default=None, help="write the results as JSON")
+    ap.add_argument("--commit", default=None, help="commit of the measured RTL and programs (a clean tree)")
     args = ap.parse_args()
 
     libdir = sorted(glob.glob(os.path.expanduser(LIBERTY_DIR)))[-1]
@@ -237,7 +239,8 @@ def main():
     core_run = cg["energy"] / cg["cycles"]
 
     res = {
-        "meta": {"date": datetime.date.today().isoformat(), "tool": "scripts/power_states.py (plan 6)",
+        "meta": {"date": datetime.date.today().isoformat(), "commit": args.commit,
+                 "tool": "scripts/power_states.py (plan 6)",
                  "f_hz": F_HZ, "ret_fraction": RET_FRACTION, "core_run_units_per_cycle": core_run,
                  "units": "scripts/energy.py relative units (one gate-input toggle, ADR 016)",
                  "estimate": "leakage from cell_leakage_power (Yosys mapping, no layout, srams excluded); E_unit = "

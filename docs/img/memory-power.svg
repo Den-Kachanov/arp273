@@ -6,7 +6,7 @@
 <pattern id="iso" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#eef0f2"/><line x1="0" y1="0" x2="0" y2="6" stroke="#b9c0c7" stroke-width="2"/></pattern>
 </defs>
 
-<text x="640" y="22" text-anchor="middle" font-size="16" font-weight="bold" fill="#222">arp273 memory system and power domains (ADR 022, ADR 023)</text>
+<text x="640" y="22" text-anchor="middle" font-size="16" font-weight="bold" fill="#222">arp273 memory system and power domains (ADR 022, ADR 023, ADR 029)</text>
 <text x="640" y="40" text-anchor="middle" font-size="11" fill="#555">shown: 4 Sol + Hyades, NBANKS = 2; Naos/Spica attach as more agents on the same port; boxes are not to scale</text>
 
 <!-- power bus from the PMU to every domain -->
@@ -16,23 +16,23 @@
 <line x1="685" y1="72" x2="685" y2="90" stroke="#c9801f" stroke-width="2"/>
 <line x1="870" y1="72" x2="870" y2="90" stroke="#c9801f" stroke-width="2"/>
 <line x1="1117" y1="72" x2="1117" y2="90" stroke="#c9801f" stroke-width="2"/>
-<text x="660" y="66" text-anchor="middle" font-size="10" fill="#8a5a14">one set per domain: pwr_req [state] → · ← pwr_accept / pwr_deny · ← active · clk_en (core, L1) · iso_en · rst_n</text>
+<text x="660" y="66" text-anchor="middle" font-size="10" fill="#8a5a14">one set per domain: pwr_req → · ← pwr_accept / pwr_deny · online_req → · ← online_done · clk_en (core, L1) · iso · rst_n</text>
 
 <!-- PMU column -->
 <rect x="20" y="90" width="190" height="530" rx="8" fill="#fbf4e8" stroke="#777" stroke-width="1.5"/>
 <text x="115" y="110" text-anchor="middle" font-weight="bold" font-size="13" fill="#5a3a0a">Power controller</text>
 <text x="115" y="126" text-anchor="middle" font-size="10" fill="#555">pmu.sv · always on · 0x0300_0000</text>
 <g font-size="10" fill="#333">
-<text x="30" y="152" font-weight="bold">per domain d (0x40·d)</text>
+<text x="30" y="152" font-weight="bold">per domain d (0x80·d)</text>
 <text x="30" y="168">target · status</text>
 <text x="30" y="182">wake_mask · resume_addr</text>
 <text x="30" y="196">cycles in each state</text>
-<text x="30" y="210">transitions, cycles per transition</text>
+<text x="30" y="210">entries, entry / exit latency</text>
 <text x="30" y="236" font-weight="bold">handshake (like a Q-channel)</text>
-<text x="30" y="252">→ pwr_req with the state</text>
+<text x="30" y="252">→ pwr_req (quiesce: flush the L1D)</text>
 <text x="30" y="266">← pwr_accept when quiescent</text>
 <text x="30" y="280">← pwr_deny if an irq is pending</text>
-<text x="30" y="294">← active (work or irq)</text>
+<text x="30" y="294">← sleep (core in WFI)</text>
 <text x="30" y="320" font-weight="bold">it drives</text>
 <text x="30" y="336">clock gates: core, L1</text>
 <text x="30" y="350">isolation enable</text>
@@ -175,7 +175,7 @@
 <text x="242" y="532">Atomic ALU · LR/SC reservation per agent</text>
 <text x="242" y="550">victim only among the requester's ways</text>
 <text x="242" y="568">ReadOnce · WriteOnce · Cmo · Offline / Online</text>
-<text x="242" y="606" font-size="10" fill="#8a5a14">domain l2_0: clock gated after 16 idle cycles</text>
+<text x="242" y="606" font-size="10" fill="#8a5a14">clock gated in any cycle it is idle (GATE_L2)</text>
 </g>
 <rect x="620" y="420" width="370" height="200" rx="8" fill="#f2f8f6" stroke="#c9801f" stroke-width="1.5" stroke-dasharray="6 3"/>
 <g font-size="10.5" fill="#222">
@@ -254,7 +254,7 @@
 <text x="412" y="972">L1D: all four channels</text>
 <rect x="32" y="984" width="30" height="16" fill="#fdfaf4" stroke="#c9801f" stroke-dasharray="5 3" stroke-width="1.5"/><text x="70" y="996">power domain: RUN / CLOCK_GATED / RETENTION / OFF (L2 bank: no OFF)</text>
 <rect x="32" y="1008" width="30" height="16" fill="#f1f3f6" stroke="#777"/><text x="70" y="1020">always on: PMU, CLINT, PLIC, interconnect, DRAM bridge, UART</text>
-<rect x="32" y="1032" width="30" height="16" fill="url(#iso)" stroke="#999"/><text x="70" y="1044">isolation cells: clamp valid = 0, data = 0 outside RUN</text>
+<rect x="32" y="1032" width="30" height="16" fill="url(#iso)" stroke="#999"/><text x="70" y="1044">isolation cells: every output clamped to 0 while isolated (poison in simulation)</text>
 <line x1="32" y1="1060" x2="62" y2="1060" stroke="#888" stroke-width="1.4" stroke-dasharray="4 3"/><text x="70" y="1064">wake lines</text>
 <line x1="222" y1="1060" x2="252" y2="1060" stroke="#c9801f" stroke-width="2" stroke-dasharray="5 3"/><text x="260" y="1064">power control (handshake, clock, isolation, reset)</text>
 </g>

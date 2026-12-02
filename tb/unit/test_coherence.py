@@ -549,11 +549,10 @@ async def lock(t, a, line, iters, counter_line):
 NOISE_GAP = 0
 
 
+@common.skip_when(lambda: na_of() < 3, "needs three agents")
 @cocotb.test()
 async def test_false_sharing_lock(dut):
     """Agents 0 and 1 run an LR/SC lock while agent 2 stores to the other half of the same line"""
-    if na_of() < 3:
-        return
     t = Tester(dut, na_of(), stall_of())
     await t.reset()
     line = HOT[0]

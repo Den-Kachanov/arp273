@@ -1,16 +1,18 @@
 # Sol: the in-order core
 
 Sol (class G, like the Sun) is the in-order core of the family ([ADR 015](../../adr/015-core-family.md)):
-a five-stage pipeline that implements RV64IM in machine mode. It aims at the lowest energy per
+a five-stage pipeline that implements RV64IMA in machine mode. It aims at the lowest energy per
 operation at its level of performance, and its units are reused by the GPU core Proxima.
 
 ![Five-stage pipeline](../../img/pipeline.svg)
 
+Where Sol sits in the SoC (its caches, its power domain, the parts not built yet): [img/system.svg](../../img/system.svg).
+
 | | |
 |---|---|
-| ISA | `rv64im_zicsr_zifencei`, M-mode; RV32IM with `XLEN = 32` ([spec](../../spec.md)) |
+| ISA | `rv64ima_zicsr_zifencei`, M-mode; RV32IMA with `XLEN = 32` ([spec](../../spec.md)); the atomics run in the L1D of the SoC ([ADR 026](../../adr/026-atomics-in-the-l1d.md)) |
 | Pipeline | IF (2-entry fetch queue), ID, EX, MEM, WB; forwarding from MEM and WB, one cycle for load-use, branches decided in EX (two cycles when taken) |
-| Exceptions | precise, taken in WB ([ADR 014](../../adr/014-csr-and-exceptions.md)) |
+| Exceptions and interrupts | precise, taken in WB ([ADR 014](../../adr/014-csr-and-exceptions.md), [ADR 020](../../adr/020-interrupts.md)); WFI waits in WB and in the SoC stops the core's clock ([ADR 028](../../adr/028-clock-gating.md)) |
 | Memory ports | instruction and data, valid/ready, any latency, one outstanding request each ([ADR 013](../../adr/013-pipeline-and-memory-interface.md)) |
 | Multiplier/divider | one iterative unit; `MUL_BITS` multiplier bits per cycle, division one bit per cycle ([ADR 017](../../adr/017-multiplier-bits-per-cycle.md)) |
 | Branch prediction | optional (`BP`), built and measured, not enabled ([ADR 018](../../adr/018-branch-prediction.md)) |
@@ -55,6 +57,6 @@ configuration, the run of ADR 017). Not official CoreMark scores; no Fmax before
 
 ## Variants
 
-- `-32`: RV32IM, `XLEN = 32` (built and tested in every unit test).
+- `-32`: RV32IMA, `XLEN = 32` (built and tested in every unit test).
 - `s` (small): planned; would leave out the stall and flush counters and the predictor.
 - `v`: with the vector unit (in the reserve, ADR 019).

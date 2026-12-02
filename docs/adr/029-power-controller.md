@@ -44,15 +44,15 @@ verification (2026-12-01).
 
 ## Consequences
 
-Measured 2026-12-01 (working tree on `95d3f07`; `make pm NHARTS=2`, `sw/pm/idle.c`, 16 KiB L1D, one memory cycle;
+Measured 2026-12-01 on commit `fc8ff5e` (a clean tree; `make pm NHARTS=2`, `sw/pm/idle.c`, 16 KiB L1D, one memory cycle;
 `docs/results/power-states.json`):
 
 | | RETENTION | OFF |
 |---|---|---|
-| Entry, L1D with a few lines (request to accept) | 136 cycles | 154 cycles |
+| Entry, L1D with a few lines (request to accept) | 130 cycles | 148 cycles |
 | Entry, L1D full of dirty lines (256) | 1 606 cycles | 1 606 cycles |
 | Exit in hardware (wake to RUN) | 6 cycles | 7 cycles |
-| Wake to the caller (with the software: OFF is the warm boot and the context restore) | 27 cycles | 149 cycles |
+| Wake to the caller (with the software: OFF is the warm boot and the context restore) | 27 cycles | 154 cycles |
 | Writing the 256 lines again after the wake / with the lines still in the L1D | 4 365 / 2 054 cycles | 4 371 / 2 054 cycles |
 
 Estimate (`scripts/power_states.py`; sky130_fd_sc_hd liberty, no layout, srams excluded; one energy unit of
@@ -61,19 +61,19 @@ RETENTION keeps 10 % of the leakage, an assumption):
 
 | Per CPU domain | tt_025C_1v80 | tt_100C_1v80 |
 |---|---|---|
-| Leakage of core + L1 logic | 0.18 µW | 58.7 µW |
-| Energy per cycle: RUN (CoreMark, ADR 028) / CLOCK_GATED / RETENTION / OFF (units) | 12 502 / 3 445 / 0.13 / 0 | 12 918 / 3 862 / 41.8 / 0 |
-| RETENTION beats CLOCK_GATED from (idle cycles): empty L1D / full dirty L1D | 98 / 9 054 | 88 / 8 166 |
-| OFF beats RETENTION from (idle cycles) | 11.5 million | 36 530 |
+| Leakage of core + L1 logic | 0.18 µW | 58.5 µW |
+| Energy per cycle: RUN (CoreMark, ADR 028) / CLOCK_GATED / RETENTION / OFF (units) | 12 502 / 3 445 / 0.13 / 0 | 12 917 / 3 860 / 41.7 / 0 |
+| RETENTION beats CLOCK_GATED from (idle cycles): empty L1D / full dirty L1D | 98 / 9 054 | 88 / 8 168 |
+| OFF beats RETENTION from (idle cycles) | 11.9 million | 38 116 |
 
 - **What a deep state saves here is the L1 clock, not leakage.** In CLOCK_GATED the L1s keep their clock to
   answer snoops; after the fine gates of ADR 028 they still drive 1 722 clock pins (L1I 648, L1D 1 074): 3 444 units
   a cycle, against 1.3 units of leakage at 25 °C and 418 at 100 °C. So RETENTION pays off after a short idle (its
   cost is the wake's software and, with a dirty L1D, the flush and the refill), and OFF only where leakage is
-  large: at 25 °C after 11.5 million idle cycles (0.3 s), at 100 °C after 36 530. On a modern node the leakage
+  large: at 25 °C after 11.9 million idle cycles (0.3 s), at 100 °C after 38 116. On a modern node the leakage
   term grows and OFF moves forward; the sequences built here do not change.
 - **The idle policy** (`hsm_idle`, constants in `hsm.h`) uses the full-dirty break-evens: RETENTION from
-  9 054 idle cycles, OFF over RETENTION from 11.45 million. `sw/pm/idle.c` checks the choice for idles of 50 to
+  9 054 idle cycles, OFF over RETENTION from 11.95 million. `sw/pm/idle.c` checks the choice for idles of 50 to
   30 000 cycles.
 - **An idle L2 bank** still drives 811 clock pins after the fine gates (test geometry, 2 KiB), 1 622
   units a cycle: 47 % of a CPU domain in CLOCK_GATED. Its gate opens in the cycle anything arrives, so it

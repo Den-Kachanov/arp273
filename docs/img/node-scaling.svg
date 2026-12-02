@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 660" width="1000" height="660" font-family="DejaVu Sans, sans-serif" font-size="12">
+<rect width="1000" height="660" fill="#ffffff"/>
+<defs><pattern id="h" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#b0b0b0" stroke-width="2"/></pattern></defs>
+<text x="500.0" y="26" text-anchor="middle" font-size="17" font-weight="bold">The Sol 2 core on other process nodes: an estimate</text>
+<text x="500.0" y="46" text-anchor="middle" font-size="11" fill="#555">130 nm is the measured sky130 layout (OpenLane r5); the rest are published scaling factors: DeepScaleTool to 7 nm, TSMC claims to 3 nm</text>
+<text x="30" y="70" font-weight="bold">The core drawn to scale (standard cells only): filled = DeepScaleTool, outline = the smaller shrink of Stillmaker and Baas</text>
+<rect x="30.0" y="80.0" width="170.0" height="170.0" fill="none" stroke="#12305e" stroke-dasharray="3 2" stroke-width="1"/>
+<rect x="30.0" y="80.0" width="170.0" height="170.0" fill="#9dbbe3" stroke="#12305e" stroke-width="0.8"/>
+<text x="115.0" y="266.0" text-anchor="middle" font-weight="bold">130 nm</text>
+<rect x="252.0" y="146.7" width="103.3" height="103.3" fill="none" stroke="#12305e" stroke-dasharray="3 2" stroke-width="1"/>
+<rect x="252.0" y="165.7" width="84.3" height="84.3" fill="#9dbbe3" stroke="#12305e" stroke-width="0.8"/>
+<text x="303.7" y="266.0" text-anchor="middle" font-weight="bold">65 nm</text>
+<rect x="407.3" y="177.5" width="72.5" height="72.5" fill="none" stroke="#12305e" stroke-dasharray="3 2" stroke-width="1"/>
+<rect x="407.3" y="198.9" width="51.1" height="51.1" fill="#9dbbe3" stroke="#12305e" stroke-width="0.8"/>
+<text x="443.6" y="266.0" text-anchor="middle" font-weight="bold">40 nm</text>
+<rect x="531.8" y="194.7" width="55.3" height="55.3" fill="none" stroke="#12305e" stroke-dasharray="3 2" stroke-width="1"/>
+<rect x="531.8" y="215.1" width="34.9" height="34.9" fill="#9dbbe3" stroke="#12305e" stroke-width="0.8"/>
+<text x="559.5" y="266.0" text-anchor="middle" font-weight="bold">28 nm</text>
+<rect x="639.1" y="203.1" width="46.9" height="46.9" fill="none" stroke="#12305e" stroke-dasharray="3 2" stroke-width="1"/>
+<rect x="639.1" y="222.3" width="27.7" height="27.7" fill="#9dbbe3" stroke="#12305e" stroke-width="0.8"/>
+<text x="662.6" y="266.0" text-anchor="middle" font-weight="bold">22 nm</text>
+<rect x="738.0" y="217.2" width="32.8" height="32.8" fill="none" stroke="#12305e" stroke-dasharray="3 2" stroke-width="1"/>
+<rect x="738.0" y="233.3" width="16.7" height="16.7" fill="#9dbbe3" stroke="#12305e" stroke-width="0.8"/>
+<text x="754.4" y="266.0" text-anchor="middle" font-weight="bold">14 nm</text>
+<rect x="822.8" y="233.8" width="16.2" height="16.2" fill="none" stroke="#12305e" stroke-dasharray="3 2" stroke-width="1"/>
+<rect x="822.8" y="243.8" width="6.2" height="6.2" fill="#9dbbe3" stroke="#12305e" stroke-width="0.8"/>
+<text x="830.9" y="266.0" text-anchor="middle" font-weight="bold">7 nm</text>
+<rect x="891.0" y="240.6" width="9.4" height="9.4" fill="none" stroke="#12305e" stroke-dasharray="3 2" stroke-width="1"/>
+<rect x="891.0" y="246.4" width="3.6" height="3.6" fill="#9dbbe3" stroke="#12305e" stroke-width="0.8"/>
+<text x="895.7" y="266.0" text-anchor="middle" font-weight="bold">3 nm</text>
+<text x="30" y="342" font-weight="bold">Per node</text>
+<text x="30" y="360" font-weight="bold" font-size="11">node</text>
+<text x="100" y="360" font-weight="bold" font-size="11">core area</text>
+<text x="255" y="360" font-weight="bold" font-size="11">Fmax tt / worst</text>
+<text x="390" y="360" font-weight="bold" font-size="11">energy / cycle</text>
+<text x="495" y="360" font-weight="bold" font-size="11">CoreMark / mJ</text>
+<text x="600" y="360" font-weight="bold" font-size="11">SoC logic (2 harts)</text>
+<text x="790" y="360" font-weight="bold" font-size="11">target chip, if built</text>
+<rect x="24" y="367" width="952" height="22" fill="#f4f6f9"/>
+<text x="30" y="382">130 nm</text>
+<text x="100" y="382">0.33 mm²</text>
+<text x="255" y="382">55 / 37 MHz</text>
+<text x="390" y="382">805 pJ</text>
+<text x="495" y="382">2</text>
+<text x="600" y="382">1.17 mm²</text>
+<rect x="786" y="369" width="180" height="18" fill="url(#h)" opacity="0.6"/>
+<text x="790" y="382">145.00 mm²</text>
+<text x="30" y="404">65 nm</text>
+<text x="100" y="404">0.08–0.12 mm²</text>
+<text x="255" y="404">107 / 73 MHz</text>
+<text x="390" y="404">319 pJ</text>
+<text x="495" y="404">6</text>
+<text x="600" y="404">0.29–0.43 mm²</text>
+<rect x="786" y="391" width="180" height="18" fill="url(#h)" opacity="0.6"/>
+<text x="790" y="404">35.64–53.58 mm²</text>
+<rect x="24" y="411" width="952" height="22" fill="#f4f6f9"/>
+<text x="30" y="426">40 nm</text>
+<text x="100" y="426">30 149–60 629 µm²</text>
+<text x="255" y="426">141 / 96 MHz</text>
+<text x="390" y="426">176 pJ</text>
+<text x="495" y="426">11</text>
+<text x="600" y="426">0.11–0.21 mm²</text>
+<rect x="786" y="413" width="180" height="18" fill="url(#h)" opacity="0.6"/>
+<text x="790" y="426">13.10–26.35 mm²</text>
+<text x="30" y="448">28 nm</text>
+<text x="100" y="448">14 070–35 308 µm²</text>
+<text x="255" y="448">160 / 110 MHz</text>
+<text x="390" y="448">118 pJ</text>
+<text x="495" y="448">17</text>
+<text x="600" y="448">0.05–0.12 mm²</text>
+<rect x="786" y="435" width="180" height="18" fill="url(#h)" opacity="0.6"/>
+<text x="790" y="448">6.11–15.35 mm²</text>
+<rect x="24" y="455" width="952" height="22" fill="#f4f6f9"/>
+<text x="30" y="470">22 nm</text>
+<text x="100" y="470">8 844–25 400 µm²</text>
+<text x="255" y="470">173 / 118 MHz</text>
+<text x="390" y="470">96 pJ</text>
+<text x="495" y="470">20</text>
+<text x="600" y="470">31 140–89 450 µm²</text>
+<rect x="786" y="457" width="180" height="18" fill="url(#h)" opacity="0.6"/>
+<text x="790" y="470">3.84–11.04 mm²</text>
+<text x="30" y="492">14 nm</text>
+<text x="100" y="492">3 216–12 393 µm²</text>
+<text x="255" y="492">179 / 122 MHz</text>
+<text x="390" y="492">61 pJ</text>
+<text x="495" y="492">32</text>
+<text x="600" y="492">11 320–43 640 µm²</text>
+<rect x="786" y="479" width="180" height="18" fill="url(#h)" opacity="0.6"/>
+<text x="790" y="492">1.40–5.39 mm²</text>
+<rect x="24" y="499" width="952" height="22" fill="#f4f6f9"/>
+<text x="30" y="514">7 nm</text>
+<text x="100" y="514">442–3 033 µm²</text>
+<text x="255" y="514">202 / 138 MHz</text>
+<text x="390" y="514">35 pJ</text>
+<text x="495" y="514">56</text>
+<text x="600" y="514">1 560–10 680 µm²</text>
+<rect x="786" y="501" width="180" height="18" fill="url(#h)" opacity="0.6"/>
+<text x="790" y="514">0.19–1.32 mm²</text>
+<text x="30" y="536">3 nm *</text>
+<text x="100" y="536">150–1 030 µm²</text>
+<text x="255" y="536">275 / 188 MHz</text>
+<text x="390" y="536">16 pJ</text>
+<text x="495" y="536">121</text>
+<text x="600" y="536">530–3 630 µm²</text>
+<rect x="786" y="523" width="180" height="18" fill="url(#h)" opacity="0.6"/>
+<text x="790" y="536">0.07–0.45 mm²</text>
+<text x="30" y="568" font-size="10.5" fill="#444">Fmax: the critical path of the r5 layout at the typical (tt, 25 °C) and the worst (ss, 100 °C) corner, times the delay factor. Energy: OpenROAD's vectorless power at 40 MHz, per cycle.</text>
+<text x="30" y="584" font-size="10.5" fill="#444">Fmax stays low on every node because the core's longest path has hundreds of gates (one unoptimized 5-stage pipeline); GHz cores have about 15-25 gates a stage.</text>
+<text x="30" y="600" font-size="10.5" fill="#444">* 3 nm: from 7 nm with TSMC's N5 and N3E claims (density; speed at the same power; power at the same speed): two operating points, not one.</text>
+<text x="30" y="616" font-size="10.5" fill="#444">Hatched: the target chip (2 big cores, 4 Sol, the GPU, 256 KiB L2: docs/img/chip-floorplan.svg) is mostly not built; its 145 mm² at 130 nm is an estimate.</text>
+<text x="30" y="632" font-size="10.5" fill="#444">Not modelled: SRAM, I/O and analog shrink less than logic; leakage grows on small nodes; each node needs its own synthesis and timing. Orders of magnitude only.</text>
+</svg>

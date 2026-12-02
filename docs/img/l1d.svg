@@ -61,5 +61,12 @@
 
 <text x="450" y="380" text-anchor="middle" font-size="11" fill="#333">A grant DATA_S / DATA_M fills the victim's way (with the store merged in for DATA_M); GRANT_M only sets M.</text>
 <text x="450" y="398" text-anchor="middle" font-size="11" fill="#333">The core gets its answer when the grant is in and the victim's PutAck has come back.</text>
+<rect x="20" y="230" width="160" height="110" rx="8" fill="#f3ecf8" stroke="#6b3fa0" stroke-width="1.5"/>
+<text x="100" y="250" text-anchor="middle" font-weight="bold" font-size="12">flush engine</text>
+<text x="100" y="268" text-anchor="middle" font-size="10">power-down (ADR 029):</text>
+<text x="100" y="283" text-anchor="middle" font-size="10">PutM / PutS per valid line,</text>
+<text x="100" y="298" text-anchor="middle" font-size="10">then Offline to every bank;</text>
+<text x="100" y="313" text-anchor="middle" font-size="10">Online on the wake</text>
+<text x="100" y="330" text-anchor="middle" font-size="10" fill="#555">an interrupt aborts it</text>
 <text x="450" y="420" text-anchor="middle" font-size="10" fill="#555">perf_o: accesses, hits, misses, writebacks, snoops</text>
 </svg>

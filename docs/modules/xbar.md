@@ -4,6 +4,8 @@ The interconnect between the agents (L1D, L1I, later the GPU's I/O-coherent port
 ([ADR 022](../adr/022-cache-hierarchy-and-coherence.md)). The four channels each go through their own
 `xbar_route`, so a message never waits behind a message of another channel (the deadlock rule of the design).
 
+![The crossbar](../img/xbar.svg)
+
 | Channel | From → to | Routed by |
 |---|---|---|
 | `REQ`, `RSP` | agent → bank | `line % NBANKS` (the low bits of the line address) |

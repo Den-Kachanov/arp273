@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 280" width="640" height="280" font-family="DejaVu Sans, sans-serif" font-size="12">
+<rect width="640" height="280" fill="#ffffff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#444"/></marker><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="#d6d6d6" stroke-width="2"/></pattern></defs>
+<text x="320.0" y="26" text-anchor="middle" font-size="16" fill="#111" font-weight="bold">l2_ctrl: registers of the shared L2</text>
+<text x="320.0" y="45" text-anchor="middle" font-size="11" fill="#555" font-weight="normal">0x0300_1000 on the uncached path; every register 64 bits</text>
+<rect x="20" y="90" width="140" height="100" rx="6" fill="#f1f3f6" stroke="#777" stroke-width="1.3"/>
+<text x="90.0" y="108" text-anchor="middle" font-size="12" fill="#111" font-weight="bold">register port</text>
+<text x="90.0" y="125" text-anchor="middle" font-size="10.5" fill="#333" font-weight="normal">always ready</text>
+<text x="90.0" y="139.5" text-anchor="middle" font-size="10.5" fill="#333" font-weight="normal">rsp next cycle</text>
+<rect x="200" y="64" width="260" height="56" rx="6" fill="#eaf1fb" stroke="#12305e" stroke-width="1.3"/>
+<text x="330.0" y="82" text-anchor="middle" font-size="12" fill="#111" font-weight="bold">0x000 + 8a: way mask of agent a</text>
+<text x="330.0" y="99" text-anchor="middle" font-size="10.5" fill="#333" font-weight="normal">a cache's mask never 0</text>
+<rect x="200" y="128" width="260" height="56" rx="6" fill="#eaf1fb" stroke="#12305e" stroke-width="1.3"/>
+<text x="330.0" y="146" text-anchor="middle" font-size="12" fill="#111" font-weight="bold">0x400 + 8(16b + k): counters</text>
+<text x="330.0" y="163" text-anchor="middle" font-size="10.5" fill="#333" font-weight="normal">hits, misses, recalls … per bank</text>
+<rect x="200" y="192" width="260" height="46" rx="6" fill="#eaf1fb" stroke="#12305e" stroke-width="1.3"/>
+<text x="330.0" y="210" text-anchor="middle" font-size="12" fill="#111" font-weight="bold">0x800: NBANKS, WAYS, NAGENTS</text>
+<line x1="160" y1="140" x2="198" y2="140" stroke="#444" stroke-width="1.4" marker-end="url(#a)"/>
+<rect x="500" y="64" width="120" height="56" rx="6" fill="#f1ebf8" stroke="#5b3a8a" stroke-width="1.3"/>
+<text x="560.0" y="82" text-anchor="middle" font-size="12" fill="#111" font-weight="bold">way_mask_o</text>
+<text x="560.0" y="99" text-anchor="middle" font-size="10.5" fill="#333" font-weight="normal">to every bank</text>
+<rect x="500" y="128" width="120" height="56" rx="6" fill="#e8f4ec" stroke="#2a7a2a" stroke-width="1.3"/>
+<text x="560.0" y="146" text-anchor="middle" font-size="12" fill="#111" font-weight="bold">perf_i</text>
+<text x="560.0" y="163" text-anchor="middle" font-size="10.5" fill="#333" font-weight="normal">from every bank</text>
+<line x1="460" y1="92" x2="498" y2="92" stroke="#444" stroke-width="1.4" marker-end="url(#a)"/>
+<line x1="498" y1="156" x2="460" y2="156" stroke="#444" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="20" y="268" text-anchor="start" font-size="10.5" fill="#555" font-weight="normal">An I/O agent with mask 0 allocates nothing in the L2 (streaming data).</text>
+</svg>

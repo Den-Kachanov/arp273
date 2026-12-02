@@ -22,7 +22,9 @@ unit and the CLINT, with the same method and assumptions as above. The cores are
 they share sit between them, next to the widest buses (each core's data port to the data arbiter). The cores
 are opened (`floorplan.py --nest`): translucent, with their own parts placed inside each by the same
 annealing (register file, the pipeline's own logic, multiplier/divider, CSRs, ...), so the two can differ.
-There are no caches yet: with them the picture changes (ADR 019).
+This is the first SoC, without caches (`soc_flat`, kept as the reference); the cached `soc_top` keeps its tags
+and directory in flip-flops and is not drawn here yet. The whole cached SoC as a block diagram:
+[img/system.svg](img/system.svg).
 
 ![Floorplan estimate of the SoC](img/generated/soc_floorplan.svg)
 

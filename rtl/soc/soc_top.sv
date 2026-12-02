@@ -23,7 +23,10 @@
 //   clocks     a hart's core runs on its own gated clock (rtl/common/clk_gate.sv, plan 5): stopped while
 //              the core waits in WFI with nothing in flight (sleep_o), opened again by an interrupt line
 //              enabled in its mie (the core's mip cannot see a line without a clock) or by the reset. Its L1I
-//              and L1D stay on clk_i: a sleeping hart's L1D answers snoops. GATE_WFI = 0 keeps every core on
+//              and L1D run on the domain's L1 clock, which runs in RUN and CLOCK_GATED (a hart asleep in WFI
+//              still answers snoops) and stops only in RETENTION and OFF, after the L1D has left the directory.
+//              The interrupt lines are synchronous to clk_i (MEIP from a source on clk_i): one opens a clock gate
+//              in the cycle it rises. GATE_WFI = 0 keeps every core on
 //              clk_i. mcycle counts the core's clock, so it stops while the core sleeps; mtime does not
 //   power      plan 6, ADR 023: each hart (core, L1I, L1D) is a power domain of the pmu. RETENTION and OFF: the
 //              pmu asks (pwr_req), the domain flushes its L1D out of the directory and accepts, or denies when an

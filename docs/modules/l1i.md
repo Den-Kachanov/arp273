@@ -6,6 +6,8 @@ are seen), and `FENCE.I` invalidates every line. Between `FENCE.I` instructions 
 the specification allows; code changed by another hart needs that hart's `FENCE.I` (an IPI, as Linux does).
 It has only the `REQ` and `GNT` channels.
 
+![The L1I](../img/l1i.svg)
+
 ## Core side
 
 The instruction port of `core_pipe`. Tags (one sram, a lane per way) and data (one sram per way) are read in

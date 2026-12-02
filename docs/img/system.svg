@@ -1,0 +1,218 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1480 1080" width="1480" height="1080" font-family="DejaVu Sans, sans-serif" font-size="11">
+<rect width="1480" height="1080" fill="#ffffff"/>
+<defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="#d6d6d6" stroke-width="2"/></pattern><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#444"/></marker></defs>
+<text x="740.0" y="30" text-anchor="middle" font-size="19" fill="#111" font-weight="bold">arp273: the whole SoC in one picture</text>
+<text x="740.0" y="50" text-anchor="middle" font-size="11" fill="#555" font-weight="normal">solid: built and verified in simulation · hatched: not implemented yet · dashed outline: built, off by default · boxes are not to scale</text>
+<rect x="20" y="70" width="760" height="390" rx="10" fill="#fdf8ea" stroke="#b08a1a" stroke-width="1.6"/>
+<text x="32" y="90" text-anchor="start" font-size="13" fill="#5c4508" font-weight="bold">hart 0: one power domain (core + L1I + L1D)</text>
+<text x="32" y="106" text-anchor="start" font-size="10.5" fill="#5c4508" font-weight="normal">Sol 2 core: RV64IMA + Zicsr + Zifencei, machine mode, 5-stage in-order pipeline</text>
+<rect x="34" y="118" width="136" height="150" rx="6" fill="#eaf1fb" stroke="#555" stroke-width="1.2"/>
+<text x="102.0" y="134" text-anchor="middle" font-size="12" font-weight="bold" fill="#111">IF</text>
+<text x="102.0" y="147.5" text-anchor="middle" font-size="9.5" fill="#333">fetch address</text>
+<text x="102.0" y="160.0" text-anchor="middle" font-size="9.5" fill="#333">fetch queue (2)</text>
+<line x1="170" y1="158" x2="182" y2="158" stroke="#444" stroke-width="1.4" marker-end="url(#ar)"/>
+<rect x="182" y="118" width="136" height="150" rx="6" fill="#eaf1fb" stroke="#555" stroke-width="1.2"/>
+<text x="250.0" y="134" text-anchor="middle" font-size="12" font-weight="bold" fill="#111">ID</text>
+<text x="250.0" y="147.5" text-anchor="middle" font-size="9.5" fill="#333">decoder</text>
+<text x="250.0" y="160.0" text-anchor="middle" font-size="9.5" fill="#333">imm_gen</text>
+<text x="250.0" y="172.5" text-anchor="middle" font-size="9.5" fill="#333">regfile 31 × XLEN</text>
+<text x="250.0" y="185.0" text-anchor="middle" font-size="9.5" fill="#333">(write-through)</text>
+<line x1="318" y1="158" x2="330" y2="158" stroke="#444" stroke-width="1.4" marker-end="url(#ar)"/>
+<rect x="330" y="118" width="136" height="150" rx="6" fill="#fbf3df" stroke="#555" stroke-width="1.2"/>
+<text x="398.0" y="134" text-anchor="middle" font-size="12" font-weight="bold" fill="#111">EX</text>
+<text x="398.0" y="147.5" text-anchor="middle" font-size="9.5" fill="#333">alu</text>
+<text x="398.0" y="160.0" text-anchor="middle" font-size="9.5" fill="#333">branch_unit</text>
+<text x="398.0" y="172.5" text-anchor="middle" font-size="9.5" fill="#333">muldiv: 4 bits a cycle</text>
+<text x="398.0" y="185.0" text-anchor="middle" font-size="9.5" fill="#333">forwarding</text>
+<line x1="466" y1="158" x2="478" y2="158" stroke="#444" stroke-width="1.4" marker-end="url(#ar)"/>
+<rect x="478" y="118" width="136" height="150" rx="6" fill="#e8f4ec" stroke="#555" stroke-width="1.2"/>
+<text x="546.0" y="134" text-anchor="middle" font-size="12" font-weight="bold" fill="#111">MEM</text>
+<text x="546.0" y="147.5" text-anchor="middle" font-size="9.5" fill="#333">lsu: strobes,</text>
+<text x="546.0" y="160.0" text-anchor="middle" font-size="9.5" fill="#333">store data</text>
+<text x="546.0" y="172.5" text-anchor="middle" font-size="9.5" fill="#333">data request</text>
+<text x="546.0" y="185.0" text-anchor="middle" font-size="9.5" fill="#333">(load, store, AMO, LR/SC)</text>
+<line x1="614" y1="158" x2="626" y2="158" stroke="#444" stroke-width="1.4" marker-end="url(#ar)"/>
+<rect x="626" y="118" width="136" height="150" rx="6" fill="#f1ebf8" stroke="#555" stroke-width="1.2"/>
+<text x="694.0" y="134" text-anchor="middle" font-size="12" font-weight="bold" fill="#111">WB</text>
+<text x="694.0" y="147.5" text-anchor="middle" font-size="9.5" fill="#333">load align</text>
+<text x="694.0" y="160.0" text-anchor="middle" font-size="9.5" fill="#333">csr: mstatus, mie, mip,</text>
+<text x="694.0" y="172.5" text-anchor="middle" font-size="9.5" fill="#333">mtvec, mepc, mcause …</text>
+<text x="694.0" y="185.0" text-anchor="middle" font-size="9.5" fill="#333">traps, interrupts, WFI</text>
+<text x="694.0" y="197.5" text-anchor="middle" font-size="9.5" fill="#333">perf_counters</text>
+<rect x="34" y="224" width="136" height="40" rx="6" fill="#ffffff" stroke="#12305e" stroke-dasharray="3 2"/>
+<text x="102.0" y="237" text-anchor="middle" font-size="9" fill="#444">bpred: BHT 64, BTB 16,</text>
+<text x="102.0" y="249" text-anchor="middle" font-size="9" fill="#444">RAS 8 (built, off)</text>
+<rect x="34" y="276" width="580" height="26" rx="6" fill="#f6f6f6" stroke="#8a8a8a" stroke-dasharray="5 3"/>
+<rect x="34" y="276" width="580" height="26" rx="6" fill="url(#hatch)"/>
+<text x="324.0" y="289" text-anchor="middle" font-size="10" fill="#555" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">C, Zba/Zbb, Zicbom/Zicboz, U mode + PMP (stage 2b); MMU, F/D, vectors: not in Sol</text>
+<rect x="626" y="276" width="136" height="26" rx="6" fill="#f6f6f6" stroke="#8a8a8a" stroke-dasharray="5 3"/>
+<rect x="626" y="276" width="136" height="26" rx="6" fill="url(#hatch)"/>
+<text x="694.0" y="289" text-anchor="middle" font-size="10" fill="#555" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">debug module</text>
+<rect x="34" y="312" width="284" height="96" rx="6" fill="#eef4fb" stroke="#12305e" stroke-width="1.2"/>
+<text x="176.0" y="328" text-anchor="middle" font-size="12" font-weight="bold" fill="#111">L1I 16 KiB, 4 ways</text>
+<text x="176.0" y="342" text-anchor="middle" font-size="10" fill="#333">ReadOnce from the L2, not in the directory</text>
+<text x="176.0" y="355" text-anchor="middle" font-size="10" fill="#333">FENCE.I invalidates it</text>
+<text x="176.0" y="368" text-anchor="middle" font-size="10" fill="#333">invalidated on a deep sleep</text>
+<rect x="330" y="312" width="432" height="96" rx="6" fill="#eef4fb" stroke="#12305e" stroke-width="1.2"/>
+<text x="546.0" y="328" text-anchor="middle" font-size="12" font-weight="bold" fill="#111">L1D 16 KiB, 4 ways: write-back, MSI</text>
+<text x="546.0" y="342" text-anchor="middle" font-size="10" fill="#333">one-word store buffer · atomics and LR/SC here (far AMOs in the home)</text>
+<text x="546.0" y="355" text-anchor="middle" font-size="10" fill="#333">write-back buffer · snoop engine (Inv, Downgrade, Recall)</text>
+<text x="546.0" y="368" text-anchor="middle" font-size="10" fill="#333">flush engine: PutM/PutS, Offline to every bank; Online on the wake</text>
+<rect x="34" y="416" width="284" height="28" rx="6" fill="#fff" stroke="#777" stroke-width="1.2"/>
+<text x="176.0" y="429" text-anchor="middle" font-size="10" fill="#333">clock gates: core (WFI and pmu), L1 (pmu)</text>
+<rect x="330" y="416" width="432" height="28" rx="6" fill="#fff" stroke="#777" stroke-width="1.2"/>
+<text x="546.0" y="429" text-anchor="middle" font-size="10" fill="#333">isolation on every output: iso cell (clamp 0) + poison (random values in simulation)</text>
+<rect x="800" y="70" width="200" height="120" rx="6" fill="#fdf8ea" stroke="#b08a1a" stroke-width="1.2"/>
+<text x="900.0" y="86" text-anchor="middle" font-size="12" font-weight="bold" fill="#111">harts 1 … 3</text>
+<text x="900.0" y="100" text-anchor="middle" font-size="10" fill="#333">the same RTL (HART_ID)</text>
+<text x="900.0" y="113" text-anchor="middle" font-size="10" fill="#333">each its own power domain</text>
+<text x="900.0" y="126" text-anchor="middle" font-size="10" fill="#333">NHARTS = 1 … 4 tested</text>
+<text x="900.0" y="139" text-anchor="middle" font-size="10" fill="#333">on the xbar like hart 0</text>
+<rect x="1015" y="70" width="215" height="120" rx="6" fill="#f6f6f6" stroke="#8a8a8a" stroke-dasharray="5 3"/>
+<rect x="1015" y="70" width="215" height="120" rx="6" fill="url(#hatch)"/>
+<text x="1122.5" y="86" text-anchor="middle" font-size="12" font-weight="bold" fill="#444" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">Spica / Naos</text>
+<text x="1122.5" y="100" text-anchor="middle" font-size="10" fill="#555" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">out-of-order RV64 cores</text>
+<text x="1122.5" y="113" text-anchor="middle" font-size="10" fill="#555" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">same agent port as Sol</text>
+<text x="1122.5" y="126" text-anchor="middle" font-size="10" fill="#555" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">stage 5; after 2027</text>
+<rect x="1245" y="70" width="215" height="120" rx="6" fill="#f6f6f6" stroke="#8a8a8a" stroke-dasharray="5 3"/>
+<rect x="1245" y="70" width="215" height="120" rx="6" fill="url(#hatch)"/>
+<text x="1352.5" y="86" text-anchor="middle" font-size="12" font-weight="bold" fill="#444" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">Hyades GPU</text>
+<text x="1352.5" y="100" text-anchor="middle" font-size="10" fill="#555" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">Proxima SIMT cores (RV32 + FP32)</text>
+<text x="1352.5" y="113" text-anchor="middle" font-size="10" fill="#555" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">an I/O-coherent agent</text>
+<text x="1352.5" y="126" text-anchor="middle" font-size="10" fill="#555" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">stage 3</text>
+<rect x="800" y="200" width="200" height="70" rx="6" fill="#f1ebf8" stroke="#5b3a8a" stroke-width="1.2"/>
+<text x="900.0" y="216" text-anchor="middle" font-size="12" font-weight="bold" fill="#111">I/O-coherent ports</text>
+<text x="900.0" y="229.5" text-anchor="middle" font-size="9.5" fill="#333">NDMA ports: ReadOnce, WriteOnce,</text>
+<text x="900.0" y="242.0" text-anchor="middle" font-size="9.5" fill="#333">Atomic; up to 8 in flight</text>
+<rect x="1015" y="200" width="215" height="70" rx="6" fill="#f6f6f6" stroke="#8a8a8a" stroke-dasharray="5 3"/>
+<rect x="1015" y="200" width="215" height="70" rx="6" fill="url(#hatch)"/>
+<text x="1122.5" y="216" text-anchor="middle" font-size="12" font-weight="bold" fill="#444" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">DMA engines</text>
+<text x="1122.5" y="230" text-anchor="middle" font-size="10" fill="#555" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">would use those ports</text>
+<rect x="1245" y="200" width="215" height="70" rx="6" fill="#f6f6f6" stroke="#8a8a8a" stroke-dasharray="5 3"/>
+<rect x="1245" y="200" width="215" height="70" rx="6" fill="url(#hatch)"/>
+<text x="1352.5" y="216" text-anchor="middle" font-size="12" font-weight="bold" fill="#444" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">vector unit (RVV subset)</text>
+<text x="1352.5" y="230" text-anchor="middle" font-size="10" fill="#555" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">in the reserve (ADR 019)</text>
+<rect x="20" y="480" width="1440" height="46" rx="6" fill="#eeeeee" stroke="#555" stroke-width="1.2"/>
+<text x="740.0" y="496" text-anchor="middle" font-size="12" font-weight="bold" fill="#111">xbar: REQ / SNP / RSP / GNT channels between the agents and the L2 banks</text>
+<text x="740.0" y="510" text-anchor="middle" font-size="10" fill="#333">routes by agent id and by line % NBANKS; the uncached path goes to the always-on registers below</text>
+<line x1="150" y1="460" x2="150" y2="480" stroke="#444" stroke-width="1.4" marker-end="url(#ar)"/>
+<line x1="450" y1="460" x2="450" y2="480" stroke="#444" stroke-width="1.4" marker-end="url(#ar)"/>
+<line x1="900" y1="270" x2="900" y2="480" stroke="#444" stroke-width="1.4" marker-end="url(#ar)"/>
+<line x1="1110" y1="270" x2="1110" y2="480" stroke="#444" stroke-width="1.4" marker-end="url(#ar)"/>
+<line x1="1350" y1="190" x2="1350" y2="480" stroke="#444" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#ar)"/>
+<rect x="20" y="548" width="880" height="220" rx="10" fill="#eaf6ea" stroke="#2a7a2a" stroke-width="1.5"/>
+<text x="32" y="568" text-anchor="start" font-size="13" fill="#1d5a1d" font-weight="bold">L2: shared, inclusive, the home node of every line (NBANKS = 1, 2 or 4)</text>
+<rect x="32" y="580" width="270" height="120" rx="6" fill="#d4ecd4" stroke="#2a7a2a" stroke-width="1.2"/>
+<text x="167.0" y="596" text-anchor="middle" font-size="12" font-weight="bold" fill="#111">l2_bank (one per bank)</text>
+<text x="167.0" y="609.5" text-anchor="middle" font-size="9.5" fill="#333">tags + directory per line: I / S / M,</text>
+<text x="167.0" y="622.0" text-anchor="middle" font-size="9.5" fill="#333">sharers, owner (flip-flops today)</text>
+<text x="167.0" y="634.5" text-anchor="middle" font-size="9.5" fill="#333">data: sram · tree pseudo-LRU</text>
+<text x="167.0" y="647.0" text-anchor="middle" font-size="9.5" fill="#333">transaction table: 4 lines in flight</text>
+<text x="167.0" y="659.5" text-anchor="middle" font-size="9.5" fill="#333">far atomics, one reservation per agent</text>
+<rect x="312" y="580" width="270" height="120" rx="6" fill="#d4ecd4" stroke="#2a7a2a" stroke-width="1.2"/>
+<text x="447.0" y="596" text-anchor="middle" font-size="12" font-weight="bold" fill="#111">the protocol</text>
+<text x="447.0" y="609.5" text-anchor="middle" font-size="9.5" fill="#333">home-mediated MSI, 4 hops</text>
+<text x="447.0" y="622.0" text-anchor="middle" font-size="9.5" fill="#333">GetS, GetM, PutM, PutS, ReadOnce,</text>
+<text x="447.0" y="634.5" text-anchor="middle" font-size="9.5" fill="#333">WriteOnce, Atomic, Offline, Online</text>
+<text x="447.0" y="647.0" text-anchor="middle" font-size="9.5" fill="#333">victims only in the requester's ways</text>
+<text x="447.0" y="659.5" text-anchor="middle" font-size="9.5" fill="#333">requests without allocation</text>
+<rect x="592" y="580" width="296" height="120" rx="6" fill="#d4ecd4" stroke="#2a7a2a" stroke-width="1.2"/>
+<text x="740.0" y="596" text-anchor="middle" font-size="12" font-weight="bold" fill="#111">power of a bank</text>
+<text x="740.0" y="609.5" text-anchor="middle" font-size="9.5" fill="#333">an offline bit per agent</text>
+<text x="740.0" y="622.0" text-anchor="middle" font-size="9.5" fill="#333">idle_o: nothing in flight</text>
+<text x="740.0" y="634.5" text-anchor="middle" font-size="9.5" fill="#333">→ the bank's clock gate (GATE_L2)</text>
+<text x="740.0" y="647.0" text-anchor="middle" font-size="9.5" fill="#333">RETENTION / OFF of a bank: not built</text>
+<rect x="32" y="710" width="400" height="46" rx="6" fill="#d4ecd4" stroke="#2a7a2a" stroke-width="1.2"/>
+<text x="232.0" y="726" text-anchor="middle" font-size="12" font-weight="bold" fill="#111">line_arb</text>
+<text x="232.0" y="739.5" text-anchor="middle" font-size="9.5" fill="#333">the banks' memory ports merged, round robin (until AXI per bank)</text>
+<rect x="442" y="710" width="446" height="46" rx="6" fill="#f6f6f6" stroke="#8a8a8a" stroke-dasharray="5 3"/>
+<rect x="442" y="710" width="446" height="46" rx="6" fill="url(#hatch)"/>
+<text x="665.0" y="726" text-anchor="middle" font-size="12" font-weight="bold" fill="#444" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">tags and directory in an sram, a pipelined lookup</text>
+<text x="665.0" y="739.5" text-anchor="middle" font-size="9.5" fill="#555" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">needed for the full 256 KiB on a chip or FPGA</text>
+<rect x="920" y="548" width="540" height="220" rx="10" fill="#f4f0fa" stroke="#5b3a8a" stroke-width="1.5"/>
+<text x="932" y="568" text-anchor="start" font-size="13" fill="#3a2360" font-weight="bold">always on: the uncached path</text>
+<rect x="932" y="580" width="165" height="82" rx="6" fill="#e6dcf5" stroke="#5b3a8a" stroke-width="1.2"/>
+<text x="1014.5" y="596" text-anchor="middle" font-size="11" font-weight="bold" fill="#111">CLINT 0x0200_0000</text>
+<text x="1014.5" y="609.5" text-anchor="middle" font-size="9.5" fill="#333">mtime, mtimecmp, msip</text>
+<text x="1014.5" y="622.0" text-anchor="middle" font-size="9.5" fill="#333">MTIP / MSIP per hart</text>
+<rect x="1107" y="580" width="165" height="82" rx="6" fill="#e6dcf5" stroke="#5b3a8a" stroke-width="1.2"/>
+<text x="1189.5" y="596" text-anchor="middle" font-size="11" font-weight="bold" fill="#111">PMU 0x0300_0000</text>
+<text x="1189.5" y="609.5" text-anchor="middle" font-size="9.5" fill="#333">RUN, CLOCK_GATED,</text>
+<text x="1189.5" y="622.0" text-anchor="middle" font-size="9.5" fill="#333">RETENTION, OFF per hart</text>
+<text x="1189.5" y="634.5" text-anchor="middle" font-size="9.5" fill="#333">Q-channel handshake, SBI HSM</text>
+<rect x="1282" y="580" width="166" height="82" rx="6" fill="#e6dcf5" stroke="#5b3a8a" stroke-width="1.2"/>
+<text x="1365.0" y="596" text-anchor="middle" font-size="11" font-weight="bold" fill="#111">L2 control 0x0300_1000</text>
+<text x="1365.0" y="609.5" text-anchor="middle" font-size="9.5" fill="#333">way mask per agent</text>
+<text x="1365.0" y="622.0" text-anchor="middle" font-size="9.5" fill="#333">counters per bank</text>
+<rect x="932" y="672" width="125" height="84" rx="6" fill="#f6f6f6" stroke="#8a8a8a" stroke-dasharray="5 3"/>
+<rect x="932" y="672" width="125" height="84" rx="6" fill="url(#hatch)"/>
+<text x="994.5" y="688" text-anchor="middle" font-size="11" font-weight="bold" fill="#444" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">PLIC</text>
+<text x="994.5" y="701.5" text-anchor="middle" font-size="9.5" fill="#555" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">0x0C00_0000</text>
+<text x="994.5" y="714.0" text-anchor="middle" font-size="9.5" fill="#555" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">MEIP today: a pin</text>
+<rect x="1065" y="672" width="125" height="84" rx="6" fill="#f6f6f6" stroke="#8a8a8a" stroke-dasharray="5 3"/>
+<rect x="1065" y="672" width="125" height="84" rx="6" fill="url(#hatch)"/>
+<text x="1127.5" y="688" text-anchor="middle" font-size="11" font-weight="bold" fill="#444" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">UART 16550</text>
+<text x="1127.5" y="701.5" text-anchor="middle" font-size="9.5" fill="#555" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">0x1000_0000</text>
+<text x="1127.5" y="714.0" text-anchor="middle" font-size="9.5" fill="#555" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">a model in the</text>
+<text x="1127.5" y="726.5" text-anchor="middle" font-size="9.5" fill="#555" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">harnesses today</text>
+<rect x="1198" y="672" width="120" height="84" rx="6" fill="#f6f6f6" stroke="#8a8a8a" stroke-dasharray="5 3"/>
+<rect x="1198" y="672" width="120" height="84" rx="6" fill="url(#hatch)"/>
+<text x="1258.0" y="688" text-anchor="middle" font-size="11" font-weight="bold" fill="#444" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">GPIO</text>
+<text x="1258.0" y="701.5" text-anchor="middle" font-size="9.5" fill="#555" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">0x1000_1000</text>
+<rect x="1326" y="672" width="122" height="84" rx="6" fill="#f6f6f6" stroke="#8a8a8a" stroke-dasharray="5 3"/>
+<rect x="1326" y="672" width="122" height="84" rx="6" fill="url(#hatch)"/>
+<text x="1387.0" y="688" text-anchor="middle" font-size="11" font-weight="bold" fill="#444" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">boot ROM</text>
+<text x="1387.0" y="701.5" text-anchor="middle" font-size="9.5" fill="#555" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">0x0000_0000</text>
+<text x="1387.0" y="714.0" text-anchor="middle" font-size="9.5" fill="#555" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">UART loader</text>
+<rect x="20" y="790" width="430" height="70" rx="6" fill="#f6f6f6" stroke="#8a8a8a" stroke-dasharray="5 3"/>
+<rect x="20" y="790" width="430" height="70" rx="6" fill="url(#hatch)"/>
+<text x="235.0" y="806" text-anchor="middle" font-size="12" font-weight="bold" fill="#444" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">AXI4 master per bank (step 7)</text>
+<text x="235.0" y="820" text-anchor="middle" font-size="10" fill="#555" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">64-bit, 8-beat INCR bursts = one line;</text>
+<text x="235.0" y="833" text-anchor="middle" font-size="10" fill="#555" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">SLVERR / DECERR → access fault</text>
+<rect x="470" y="790" width="430" height="70" rx="6" fill="#fff6d8" stroke="#b08a1a" stroke-width="1.2"/>
+<text x="685.0" y="806" text-anchor="middle" font-size="12" font-weight="bold" fill="#111">DRAM: a model in the simulation harness</text>
+<text x="685.0" y="820" text-anchor="middle" font-size="10" fill="#333">one line per request, MEM_LAT cycles;</text>
+<text x="685.0" y="833" text-anchor="middle" font-size="10" fill="#333">on the board: DDR3L or SDRAM (step 8)</text>
+<rect x="920" y="790" width="540" height="70" rx="6" fill="#f6f6f6" stroke="#8a8a8a" stroke-dasharray="5 3"/>
+<rect x="920" y="790" width="540" height="70" rx="6" fill="url(#hatch)"/>
+<text x="1190.0" y="806" text-anchor="middle" font-size="12" font-weight="bold" fill="#444" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">AXI-Lite master to the peripherals (step 7)</text>
+<text x="1190.0" y="820" text-anchor="middle" font-size="10" fill="#555" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">UART, GPIO, PLIC; error → access fault</text>
+<line x1="450" y1="768" x2="450" y2="790" stroke="#444" stroke-width="1.4" marker-end="url(#ar)"/>
+<line x1="685" y1="768" x2="685" y2="790" stroke="#444" stroke-width="1.4" marker-end="url(#ar)"/>
+<line x1="1190" y1="768" x2="1190" y2="790" stroke="#444" stroke-width="1.4" marker-end="url(#ar)"/>
+<rect x="20" y="880" width="1440" height="120" rx="10" fill="#fafafa" stroke="#999"/>
+<text x="32" y="900" text-anchor="start" font-size="13" fill="#333" font-weight="bold">around the RTL</text>
+<rect x="32" y="910" width="280" height="80" rx="6" fill="#eef6ee" stroke="#2a7a2a" stroke-width="1.2"/>
+<text x="172.0" y="926" text-anchor="middle" font-size="12" font-weight="bold" fill="#111">verification (built)</text>
+<text x="172.0" y="939.5" text-anchor="middle" font-size="9.5" fill="#333">Spike commit-log comparison, riscv-tests,</text>
+<text x="172.0" y="952.0" text-anchor="middle" font-size="9.5" fill="#333">cocotb unit tests, coherence tester,</text>
+<text x="172.0" y="964.5" text-anchor="middle" font-size="9.5" fill="#333">litmus, mutation checks, poison</text>
+<rect x="322" y="910" width="230" height="80" rx="6" fill="#f6f6f6" stroke="#8a8a8a" stroke-dasharray="5 3"/>
+<rect x="322" y="910" width="230" height="80" rx="6" fill="url(#hatch)"/>
+<text x="437.0" y="926" text-anchor="middle" font-size="12" font-weight="bold" fill="#444" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">formal checks</text>
+<text x="437.0" y="939.5" text-anchor="middle" font-size="9.5" fill="#555" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">SymbiYosys on the protocol,</text>
+<text x="437.0" y="952.0" text-anchor="middle" font-size="9.5" fill="#555" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">riscv-formal (stage 2b)</text>
+<rect x="562" y="910" width="280" height="80" rx="6" fill="#eef6ee" stroke="#2a7a2a" stroke-width="1.2"/>
+<text x="702.0" y="926" text-anchor="middle" font-size="12" font-weight="bold" fill="#111">energy and area (built)</text>
+<text x="702.0" y="939.5" text-anchor="middle" font-size="9.5" fill="#333">gate-level switching energy, clock</text>
+<text x="702.0" y="952.0" text-anchor="middle" font-size="9.5" fill="#333">gating, sky130 area, leakage estimate</text>
+<rect x="852" y="910" width="280" height="80" rx="6" fill="#fff6d8" stroke="#b08a1a" stroke-width="1.2"/>
+<text x="992.0" y="926" text-anchor="middle" font-size="12" font-weight="bold" fill="#111">ASIC flow on sky130 (partly)</text>
+<text x="992.0" y="939.5" text-anchor="middle" font-size="9.5" fill="#333">the core laid out (OpenLane r5);</text>
+<text x="992.0" y="952.0" text-anchor="middle" font-size="9.5" fill="#333">the cached SoC not yet</text>
+<rect x="1142" y="910" width="306" height="80" rx="6" fill="#f6f6f6" stroke="#8a8a8a" stroke-dasharray="5 3"/>
+<rect x="1142" y="910" width="306" height="80" rx="6" fill="url(#hatch)"/>
+<text x="1295.0" y="926" text-anchor="middle" font-size="12" font-weight="bold" fill="#444" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">FPGA, CoreMark on the board</text>
+<text x="1295.0" y="939.5" text-anchor="middle" font-size="9.5" fill="#555" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">step 8: board, DRAM controller,</text>
+<text x="1295.0" y="952.0" text-anchor="middle" font-size="9.5" fill="#555" paint-order="stroke" stroke="#f6f6f6" stroke-width="3">clock and reset</text>
+<rect x="20" y="1020" width="26" height="16" fill="#eaf1fb" stroke="#12305e"/>
+<text x="54" y="1033" text-anchor="start" font-size="11" fill="#333" font-weight="normal">built and verified</text>
+<rect x="210" y="1020" width="26" height="16" fill="#f6f6f6" stroke="#8a8a8a" stroke-dasharray="5 3"/>
+<rect x="210" y="1020" width="26" height="16" fill="url(#hatch)"/>
+<text x="244" y="1033" text-anchor="start" font-size="11" fill="#333" font-weight="normal">not implemented yet</text>
+<rect x="420" y="1020" width="26" height="16" fill="#fff" stroke="#12305e" stroke-dasharray="3 2"/>
+<text x="454" y="1033" text-anchor="start" font-size="11" fill="#333" font-weight="normal">built, off by default</text>
+<rect x="630" y="1020" width="26" height="16" fill="#fff6d8" stroke="#b08a1a"/>
+<text x="664" y="1033" text-anchor="start" font-size="11" fill="#333" font-weight="normal">a model or a partial flow</text>
+<text x="1460" y="1033" text-anchor="end" font-size="10.5" fill="#555" font-weight="normal">details: docs/spec.md, docs/design/caches-power.md, docs/modules/</text>
+</svg>

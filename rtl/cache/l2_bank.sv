@@ -906,6 +906,11 @@ module l2_bank #(
 			$error("l2_bank %0d: request %0d from offline agent %0d", BANK_ID, req_i.op, req_i.src);
 		if (snp_valid_o && snp_ready_i && off_q[ai(snp_o.dst)])
 			$error("l2_bank %0d: snoop to offline agent %0d, line %h", BANK_ID, snp_o.dst, snp_o.line);
+		// every RSP answers a snoop of a waiting entry; the bank always takes RSP, so one that matches nothing
+		// would be dropped without a trace
+		if (rsp_valid_i && !rsp_hit)
+			$error("l2_bank %0d: response %0d from agent %0d for line %h matches no waiting entry", BANK_ID,
+			       rsp_i.op, rsp_i.src, rsp_i.line);
 		if (t_valid_q == '0 && (snp_valid_q || mem_valid_q || mem_busy_q || fill_pend_q || ctl_q != C_IDLE ||
 		                        (resv_drop_q != '0 && !gnt_valid_q)))
 			$error("l2_bank %0d: work in flight without a transaction (idle_o would stop the clock)", BANK_ID);

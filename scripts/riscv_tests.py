@@ -10,8 +10,8 @@ exceptions itself (ADR 014). The tests are compiled from the sources in the risc
 submodule; nothing of it is copied into this repository.
 
 Not run (SKIP): ma_data (misaligned loads and stores must work, in hardware or emulated by a handler;
-the core traps on them, which the specification allows; see ADR 014), and three rv64mi tests of
-features not built yet: debug triggers, PMP, writable mcycle/minstret
+the core traps on them, which the specification allows; see ADR 014), and two rv64mi tests of
+features not built yet: debug triggers and PMP
 
 Usage: riscv_tests.py --sim build/core_pipe_sim [--src third_party/riscv-tests] [--suites rv64ui rv64um rv64ua rv64mi]
                       [--cross riscv64-elf-] [-j N]

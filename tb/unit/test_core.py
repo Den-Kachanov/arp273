@@ -358,11 +358,10 @@ async def test_alu_instructions(dut):
     assert r[11] == 0x7FF
 
 
+@common.skip_when(lambda: common.xlen() != 64, "RV64 only")
 @cocotb.test()
 async def test_word_instructions(dut):
     """ADDIW, ADDW and SUBW sign-extend a 32-bit result (RV64 only)"""
-    if common.xlen() != 64:
-        return
     prog = [
         asm.addi(1, 0, -1),
         asm.srli(1, 1, 33),             # x1 = 0x7FFFFFFF

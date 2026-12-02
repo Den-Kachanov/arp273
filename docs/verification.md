@@ -23,14 +23,14 @@ Four independent views of the same design. A bug has to get past all of them:
 
 | Method | What it shows | Command | CI |
 |---|---|---|---|
-| Unit tests, 35 files, 149 builds (pytest items, each running several cocotb tests), XLEN = 64 and 32; the multiplier for `MUL_BITS` 1, 4, 8; the core as Sol 1 and Sol 2 | Each module meets its interface description | `make unit` | yes |
+| Unit tests, 35 files, 149 builds (pytest items, each running several cocotb tests), XLEN = 64 and 32; the multiplier for `MUL_BITS` 1, 4, 8; the core as Sol 1 and Sol 2 | Each module meets its interface description | `make unit` | yes, in three parallel jobs (the coherence tester, the SoC-level tests, the rest): about 30 minutes in one process |
 | Pipeline hazard tests (`test_pipeline.py`) | Forwarding, load-use, branches, flushes, M unit in the pipeline, branch prediction (exact flush counts, targets that change in the low or only in the upper bits, returns to several sites); exact cycle counts on a BRAM, identical traces on three randomly stalling memories | `make unit T=pipeline` | yes |
 | CSR and exception tests (`test_csr.py`) | Every exception cause with `mepc` and `mtval`, CSR read-modify-write, `mstatus` through trap and MRET, FENCE.I, abort of the divider; a stale BTB entry after FENCE.I, an exception on the predicted path, a branch dropped by FENCE.I | `make unit T=csr` | yes |
 | Spike comparison, C programs (`sw/*.c`, 5 programs; `sw/a/*.c`, programs with atomics, pipelined core only) | Both cores retire exactly what Spike retires | `make regress`, `make regress CORE=pipe` | yes |
 | Spike comparison, random programs (`scripts/gen_prog.py`) | The same on generated code: every RV64IM computation instruction, edge operands, all load/store sizes, all branch conditions, JALR with bit 0 set, division by zero and MIN / −1 | `make fuzz SEEDS="1 2 3"` | yes, 16 seeds per core, 8 more with a stalling memory |
 | Random memory timing | The pipeline is correct for any latency the protocol allows; the memory models also check the protocol (one outstanding request, aligned addresses) | `MEM_STALL=0.3 make fuzz CORE=pipe` | yes |
 | Random initial state ([ADR 012](adr/012-chip-readiness-checks.md)) | Nothing depends on registers without reset starting at 0, as they would not on a chip | always on (`--x-initial unique`); `X_SEED` changes it | yes |
-| `riscv-tests` `rv64ui-p`, `rv64um-p`, `rv64ua-p`, `rv64mi-p` | Compliance of RV64I, M, A, and machine mode (CSRs, exceptions, misaligned access; `rv64mi` 14 of 17, the other three need features not built yet, [ADR 020](adr/020-interrupts.md)) | `make riscv-tests` | yes, also with `MEM_STALL=0.3` |
+| `riscv-tests` `rv64ui-p`, `rv64um-p`, `rv64ua-p`, `rv64mi-p` | Compliance of RV64I, M, A, and machine mode (CSRs, exceptions, misaligned access; `rv64mi` 15 of 17: `breakpoint` and `pmpaddr` need debug triggers and PMP, not built yet, [ADR 020](adr/020-interrupts.md), [ADR 024](adr/024-writable-counters.md)) | `make riscv-tests` | yes, also with `MEM_STALL=0.3` |
 | Benchmarks (`make bench`): CoreMark, 9 riscv-tests benchmarks, 19 Embench-IoT programs (8 of the 29 in soft-float) | Every program checks its own result; a wrong result fails | `make bench` | yes, the 21 integer ones |
 | Programs for several harts (`sw/smp/*.c`) on the SoC with caches (2 and 4 harts) and on `soc_flat` | No lost update (AMO, LR/SC, spinlock, 4 harts contending with LR/SC), interrupts between harts; a race-free program matches Spike hart by hart | `make smp NHARTS=2\|4`, `SOC=flat` | no |
 | Random coherence tester (`test_coherence.py`, `tb/rtl/coh_tb.sv`) | 2, 3 and 4 L1Ds, 0, 1 or 2 I/O-coherent agents (`ReadOnce`, `WriteOnce`, `Atomic`, with and without allocation), the crossbar and 1, 2 or 4 L2 banks under random loads, stores of every size, AMOs and LR/SC on 4 hot and 32 cold lines: every request checked against a shadow memory in the cycle it takes effect, every response against what its request saw, SWMR every cycle, the directory against the L1Ds at the end, a watchdog; directed races (PutM crossing a Recall, false sharing next to an LR/SC lock, reservations; in `test_io_port.py` the I/O agents against the L1Ds, and the I/O port's throughput with a bound on the worst latency) | `make unit T=coherence`, `make unit T=io_port` (`COH_SEEDS=1-20 COH_OPS=20000` for the long run) | yes |
@@ -39,10 +39,14 @@ Four independent views of the same design. A bug has to get past all of them:
 | Power domains (`test_iso.py`, `test_pmu.py`, `test_pmu_soc.py`, `test_coherence.py`, `sw/pm`) | Every transition of the power controller and its races with wakes and target writes; the L1D leaves the directory and rejoins under random traffic (aborted flushes too) with no snoop to an offline agent; RETENTION keeps the registers and stops both clocks; OFF resets and resumes at `resume_addr`; an interrupt during the flush makes the domain deny; a missing isolation cell is caught by poison; SBI HSM calls, warm boot and the idle policy in C; an idle L2 bank's clock stops | `make unit T=pmu`, `make unit T=pmu_soc`, `make pm NHARTS=2\|4` (`PARAMS=START_OFF=...`) | unit tests yes, `make pm` no |
 | Clock gating (`test_clk_gate.py`, `test_soc_cached.py`, `test_energy_model.py`) | The gate cell passes and stops the clock and cuts no pulse when its enable changes in the high phase; a core whose clock stopped in WFI wakes on an enabled line (also a one-cycle pulse), not on a disabled one, and not before its fetch has arrived; the energy model counts the clock per gated net | `make unit T=clk_gate`, `make unit T=soc_cached` | yes |
 | Release build check | The release build (`DEBUG = 0`) behaves like the debug build: same exit code, cycles and retired instructions | `make release-check` | yes |
-| Mutation testing | The tests fail when the RTL is changed in a plausible wrong way | `make mutate M=<module>` | no (minutes per module): run after changing a module |
+| Mutation testing | The tests fail when the RTL is changed in a plausible wrong way. Each run first passes the tests on the unchanged RTL; only a test failure counts as a kill (a pytest error or a time-out is reported apart) | `make mutate M=<module>` | the runs no (minutes per module: run after changing a module); that every mutant still applies to its RTL, yes (`scripts/check_mutants.py`) |
 | Lint | No Verilator warnings with `-Wall`, XLEN = 64 and 32 | `make lint` | yes |
 | Structural rules for a chip flow | No latches, no asynchronous resets, no combinational loops, no multiple drivers | `make struct` | yes |
 | Synthesis | Every module synthesizes in Yosys | `make synth` | yes |
+| Secrets | No key, token or password in the whole history | `gitleaks git .` (also a pre-commit hook) | yes |
+
+CI uses a fixed build of the tools (oss-cad-suite 2026-11-30: Yosys 0.71, Verilator 5.055); the project is written
+against Yosys 0.66 and Verilator 5.052 locally, and both pass.
 
 The commit log comparison (`scripts/compare.py`) compares the pc, the instruction, the register write and
 the store (address and value) of every retired instruction. It ignores CSR writes in Spike's log and code
@@ -89,7 +93,8 @@ coherence tester and two harts, `perf_counters` and the new `csr` mutants with t
 full, the new and changed mutants of `soc_top`, `core_pipe` and `csr` (`--only`; the `sleep_o` mutants of
 `core_pipe` are killed by `test_soc_cached.py`, now in its list); on 2026-12-01 with the power controller (plan 6,
 ADR 029): `iso`, `poison`, `pmu`, `dom_out` and the power mutants of `soc_top` (`soc_top_pm`) in full, the new ones
-of `l1d` and `l2_bank` (`--only`):
+of `l1d` and `l2_bank` (`--only`); `soc_top` again in full on 2026-12-01 after its mutants were updated to the
+RTL of plan 6 (commit `fc8ff5e` plus the review fixes; each run now passes the unchanged RTL first):
 
 | Module | Mutants | Killed | Equivalent |
 |---|---|---|---|
@@ -151,7 +156,6 @@ What is not verified today, and how it will be:
 |---|---|---|
 | No functional coverage: there is no measure of which hazard combinations the random programs reach | A rare combination untested | Coverage points in the harness (stage 2), or cocotb coverage |
 | Random programs use no CSRs, exceptions or FENCE.I | The trap path is tested only by directed tests and `riscv-tests` | Extend `gen_prog.py` with handled exceptions |
-| `rv64mi-p` (machine-mode tests) not run | CSR corner cases | With the timer and interrupts (stage 2) |
 | `riscv-arch-test` via RISCOF | Official compliance signature | Stage 2 |
 | No formal verification | Bugs outside every test | `riscv-formal` (the core will export RVFI), SymbiYosys properties for the bus protocols and the MSI protocol; planned in stage 2b (ADR 019) |
 | Misaligned access (`ma_data`) | Not supported: traps | Only if a handler emulates it |

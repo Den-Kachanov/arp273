@@ -1,6 +1,7 @@
 {
  "meta": {
   "date": "2026-12-01",
+  "commit": "fc8ff5e",
   "tool": "scripts/power_states.py (plan 6)",
   "f_hz": 37439161.36278547,
   "ret_fraction": 0.1,
@@ -9,34 +10,34 @@
   "estimate": "leakage from cell_leakage_power (Yosys mapping, no layout, srams excluded); E_unit = C_in * VDD^2 / 2 from the mean input capacitance (wires excluded); RETENTION keeps ret_fraction of the leakage (assumed)"
  },
  "measured_cycles": {
-  "ret_clean_entry": 136,
+  "ret_clean_entry": 130,
   "ret_clean_exit": 6,
   "ret_clean_resume": 27,
   "ret_dirty_entry": 1606,
   "ret_dirty_exit": 6,
   "ret_dirty_resume": 27,
-  "ret_dirty_fill": 5406,
+  "ret_dirty_fill": 5404,
   "ret_dirty_refill": 4365,
   "ret_dirty_hit": 2054,
-  "off_clean_entry": 154,
+  "off_clean_entry": 148,
   "off_clean_exit": 7,
-  "off_clean_resume": 149,
+  "off_clean_resume": 154,
   "off_dirty_entry": 1606,
   "off_dirty_exit": 7,
-  "off_dirty_resume": 149,
-  "off_dirty_fill": 4388,
+  "off_dirty_resume": 154,
+  "off_dirty_fill": 4386,
   "off_dirty_refill": 4371,
   "off_dirty_hit": 2054,
   "idle_50": 0,
   "idle_300": 0,
   "idle_1000": 0,
-  "idle_3000": 3,
-  "idle_10000": 3,
-  "idle_30000": 3,
-  "cycles_run": 53841,
-  "cg": 1239,
-  "ret": 7025,
-  "off": 45701
+  "idle_3000": 0,
+  "idle_10000": 2,
+  "idle_30000": 2,
+  "cycles_run": 52593,
+  "cg": 4272,
+  "ret": 45180,
+  "off": 5164
  },
  "l1_free_clock_pins": {
   "l1i": 648,
@@ -57,41 +58,41 @@
    "cells": {
     "core_pipe": 17907,
     "l1i": 7081,
-    "l1d": 35370
+    "l1d": 34874
    },
    "leakage_nw": {
     "core_pipe": 66.2,
     "l1i": 18.91,
-    "l1d": 97.71
+    "l1d": 97.06
    },
-   "mean_input_cap_pf": 0.002262777746092384,
-   "e_unit_j": 3.665699948669663e-15,
-   "leakage_units_per_cycle": 1.3321397524055258,
+   "mean_input_cap_pf": 0.0022604995891403294,
+   "e_unit_j": 3.662009334407333e-15,
+   "leakage_units_per_cycle": 1.328744761844049,
    "units_per_cycle": {
-    "RUN": 12501.543474356062,
-    "CLOCK_GATED": 3445.3321397524055,
-    "RETENTION": 0.1332139752405526,
+    "RUN": 12501.5400793655,
+    "CLOCK_GATED": 3445.328744761844,
+    "RETENTION": 0.13287447618440493,
     "OFF": 0.0
    },
    "l1d": {
     "empty": {
      "entry_cost_units": {
       "RETENTION": 337505.70603429875,
-      "OFF": 1862531.488855945
+      "OFF": 1925032.5455289632
      },
      "break_even_cycles": {
-      "RETENTION_over_CLOCK_GATED": 97.96406921790867,
-      "OFF_over_RETENTION": 11447941.404554697
+      "RETENTION_over_CLOCK_GATED": 97.96415610074278,
+      "OFF_over_RETENTION": 11947567.99862356
      }
     },
     "full_dirty": {
      "entry_cost_units": {
       "RETENTION": 31193622.10030335,
-      "OFF": 32718647.883124992
+      "OFF": 32781148.939798012
      },
      "break_even_cycles": {
-      "RETENTION_over_CLOCK_GATED": 9054.229602508865,
-      "OFF_over_RETENTION": 11447941.40455468
+      "RETENTION_over_CLOCK_GATED": 9054.237632566568,
+      "OFF_over_RETENTION": 11947567.998623557
      }
     }
    }
@@ -101,41 +102,41 @@
    "cells": {
     "core_pipe": 17907,
     "l1i": 7081,
-    "l1d": 35370
+    "l1d": 34874
    },
    "leakage_nw": {
     "core_pipe": 21112.7,
     "l1i": 6104.83,
-    "l1d": 31502.07
+    "l1d": 31296.12
    },
-   "mean_input_cap_pf": 0.002318785112049716,
-   "e_unit_j": 3.75643188152054e-15,
-   "leakage_units_per_cycle": 417.5240688993394,
+   "mean_input_cap_pf": 0.002316364043291635,
+   "e_unit_j": 3.752509750132449e-15,
+   "leakage_units_per_cycle": 416.4944969379493,
    "units_per_cycle": {
-    "RUN": 12917.735403502997,
-    "CLOCK_GATED": 3861.5240688993395,
-    "RETENTION": 41.752406889933944,
+    "RUN": 12916.705831541605,
+    "CLOCK_GATED": 3860.4944969379494,
+    "RETENTION": 41.649449693794935,
     "OFF": 0.0
    },
    "l1d": {
     "empty": {
      "entry_cost_units": {
       "RETENTION": 337505.70603429875,
-      "OFF": 1862531.488855945
+      "OFF": 1925032.5455289632
      },
      "break_even_cycles": {
-      "RETENTION_over_CLOCK_GATED": 88.35756058171094,
-      "OFF_over_RETENTION": 36525.45796561763
+      "RETENTION_over_CLOCK_GATED": 88.37899989627954,
+      "OFF_over_RETENTION": 38116.394122037564
      }
     },
     "full_dirty": {
      "entry_cost_units": {
       "RETENTION": 31193622.10030335,
-      "OFF": 32718647.883124992
+      "OFF": 32781148.939798012
      },
      "break_even_cycles": {
-      "RETENTION_over_CLOCK_GATED": 8166.357798438094,
-      "OFF_over_RETENTION": 36525.45796561758
+      "RETENTION_over_CLOCK_GATED": 8168.339305312748,
+      "OFF_over_RETENTION": 38116.39412203756
      }
     }
    }

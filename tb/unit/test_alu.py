@@ -163,11 +163,10 @@ async def test_random_values(dut):
 
 # WORD TESTS (if xlen == 64)
 
+@common.skip_when(lambda: common.xlen() != 64, "RV64 only")
 @cocotb.test()
 async def test_word_edge_values(dut):
     """W ops on edge values (RV64 only)"""
-    if common.xlen() != 64:
-        return
 
     for alu_op, model in ALU_WORD_EXPECTED.items():
         for a in common.edge_values():
@@ -175,11 +174,10 @@ async def test_word_edge_values(dut):
                 result = await apply(dut, ALU[alu_op], a, b, word=1)
                 assert result == (expected := model(a, b)), f"{alu_op}W failed for ({hex(a)}, {hex(b)})\nExpected: {hex(expected)}, got {hex(result)}"
 
+@common.skip_when(lambda: common.xlen() != 64, "RV64 only")
 @cocotb.test()
 async def test_word_random_values(dut):
     """W ops on 100 random values (RV64 only)"""
-    if common.xlen() != 64:
-        return
 
     r = random.Random(1)
     for _ in range(100):
@@ -206,6 +204,7 @@ async def test_shift_amounts(dut):
                     result = await apply(dut, ALU[alu_op], a, b)
                     assert result == (expected := ALU_EXPECTED[alu_op](a, b)), f"{alu_op} failed for ({hex(a)}, {hex(b)})\nExpected: {hex(expected)}, got {hex(result)}"
 
+@common.skip_when(lambda: common.xlen() != 64, "RV64 only")
 @cocotb.test()
 async def test_word_shift_amounts(dut):
     """
@@ -213,8 +212,6 @@ async def test_word_shift_amounts(dut):
 
     Dependencies: common.mask
     """
-    if common.xlen() != 64:
-        return
 
     upper = common.mask() & ~31
     for alu_op in ("ALU_SLL", "ALU_SRL", "ALU_SRA"):
@@ -224,11 +221,10 @@ async def test_word_shift_amounts(dut):
                     result = await apply(dut, ALU[alu_op], a, b, word=1)
                     assert result == (expected := ALU_WORD_EXPECTED[alu_op](a, b)), f"{alu_op}W failed for ({hex(a)}, {hex(b)})\nExpected: {hex(expected)}, got {hex(result)}"
 
+@common.skip_when(lambda: common.xlen() != 64, "RV64 only")
 @cocotb.test()
 async def test_word_known_cases(dut):
     """Known W results: sign extension, 5-bit shift amount, bit 31 as sign (RV64 only)"""
-    if common.xlen() != 64:
-        return
 
     cases = [
         ("ALU_ADD", 0x7FFFFFFF,         1,  0xFFFFFFFF80000000),

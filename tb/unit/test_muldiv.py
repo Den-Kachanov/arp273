@@ -183,11 +183,10 @@ async def test_random_values(dut):
             await check(unit, funct3, a, b)
 
 
+@common.skip_when(lambda: common.xlen() != 64, "RV64 only")
 @cocotb.test()
 async def test_word_edge_values(dut):
     """W operations on all pairs of edge operands (RV64 only)"""
-    if common.xlen() != 64:
-        return
     unit = Unit(dut)
     await unit.reset()
     vals = operand_values()
@@ -197,11 +196,10 @@ async def test_word_edge_values(dut):
                 await check(unit, funct3, a, b, word=1)
 
 
+@common.skip_when(lambda: common.xlen() != 64, "RV64 only")
 @cocotb.test()
 async def test_word_random_values(dut):
     """W operations on random operands (RV64 only)"""
-    if common.xlen() != 64:
-        return
     unit = Unit(dut)
     await unit.reset()
     r = random.Random(2)

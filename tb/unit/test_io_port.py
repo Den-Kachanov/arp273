@@ -222,13 +222,12 @@ async def test_streaming_cost_to_the_cpus(dut):
     await t.check_directory()
 
 
+@common.skip_when(lambda: int(os.environ["NB"]) < 2, "needs two banks")
 @cocotb.test()
 async def test_lr_sc_after_an_idle_bank(dut):
     """An I/O agent's LR in bank 0 ends its reservation in the other banks (bank 0 raises resv_drop for one
     cycle); bank 0 then goes idle and its clock stops (plan 6). A later LR and SC of the agent in bank 1 must
     succeed: the drop must not stay raised while bank 0 sleeps"""
-    if int(os.environ["NB"]) < 2:
-        return
     t = Tester(dut, na_of(), 0.0)
     await t.reset()
     n = t.nb

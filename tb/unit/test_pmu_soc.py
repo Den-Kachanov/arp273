@@ -109,13 +109,12 @@ async def watch_sleep(dut, h, seen):
     seen.append(("asleep", cycles, moved))
 
 
+@common.skip_when(lambda: mode() != "normal", "normal build only")
 @cocotb.test()
 async def test_retention_keeps_registers(dut):
     """Hart 1 holds a dirty line, asks for RETENTION and sleeps; hart 0 reads its line (written back by the
     flush) and wakes it with msip: its registers are unchanged, it continues after the WFI, status is RUN and
     one deep entry is counted"""
-    if mode() != "normal":
-        return
     hart1 = (COMMON + li(16, 0x1111) + li(17, 0x2222) + li(18, 0x3333) + li(19, 0x4444) + [asm.sw(16, 0, 8)]
              + li(5, MSIE) + [asm.csrw("mie", 5), asm.sw(5, H1 + MASK, 9), asm.addi(5, 0, RET),
                               asm.sw(5, H1 + TARGET, 9), asm.addi(6, 0, 1), asm.sw(6, 0, 7), asm.WFI,
@@ -146,12 +145,11 @@ def resume_code():
             ld()(5, H1 + RESUME, 9), asm.jalr(0, 0, 5)]
 
 
+@common.skip_when(lambda: mode() != "normal", "normal build only")
 @cocotb.test()
 async def test_off_resets_and_resumes(dut):
     """Hart 1 asks for OFF with a resume address and sleeps; hart 0 reads its dirty line and wakes it: hart 1
     starts again from the reset address, sees status.warm and jumps to resume_addr"""
-    if mode() != "normal":
-        return
     pre = COMMON + resume_code()
     body = (li(16, 0x5151) + [asm.sw(16, 0, 8)] + li(5, MSIE) + [asm.csrw("mie", 5), asm.sw(5, H1 + MASK, 9)])
     # resume_addr = the address of the "resumed" part: auipc + offset to it
@@ -206,13 +204,12 @@ async def meip_during_flush(dut, after, seen):
             return
 
 
+@common.skip_when(lambda: mode() != "normal", "normal build only")
 @cocotb.test()
 async def test_irq_during_flush(dut):
     """MEIP (enabled in mie and wake_mask) rises 0..40 cycles into hart 1's flush, or while its Offline messages
     go out: the domain denies (status.deny = 1), hart 1 continues after its WFI with its data, and hart 0
     reads the same data"""
-    if mode() != "normal":
-        return
     nlines = 10
     want = sum(0x100 + k for k in range(nlines))
     for after in (0, 2, 7, 15, 40, "off"):
@@ -228,12 +225,11 @@ async def test_irq_during_flush(dut):
     dut.irq_meip_i.value = 0
 
 
+@common.skip_when(lambda: mode() != "normal", "normal build only")
 @cocotb.test()
 async def test_last_hart_rule(dut):
     """Hart 1 stops itself (wake_mask 0: allowed, hart 0 runs); hart 0's own stop with wake_mask 0 is then
     refused (target stays 0, deny = 2) and hart 0 goes on"""
-    if mode() != "normal":
-        return
     hart1 = COMMON + [asm.sw(0, H1 + MASK, 9), asm.addi(5, 0, OFF), asm.sw(5, H1 + TARGET, 9), asm.WFI,
                       asm.jal(0, 0)]
     hart0 = (COMMON + wait_state(1, OFF) + [asm.sw(0, MASK, 9), asm.addi(5, 0, OFF), asm.sw(5, TARGET, 9),
@@ -245,12 +241,11 @@ async def test_last_hart_rule(dut):
     assert (g[21] >> 3) & 3 == 2, f"status {g[21]:#x}: deny should be 2"
 
 
+@common.skip_when(lambda: mode() != "start_off", "START_OFF build only")
 @cocotb.test()
 async def test_hart_start_from_off(dut):
     """START_OFF: hart 1 leaves the reset in OFF (status 3, busy); hart 0 sets its resume_addr and writes its
     target 0 (hart_start): hart 1 starts at the reset address, sees warm, jumps to resume_addr and runs"""
-    if mode() != "start_off":
-        return
     resumed = [asm.addi(5, 0, 0x77), asm.sw(5, 0, 7), asm.jal(0, 0)]
     hart1 = COMMON + resume_code() + [asm.jal(0, 0)] + resumed
     idx1 = HART1 + 2 + len(hart1) - len(resumed)          # the word of "resumed" (hart 1's prefix: 2 words)
@@ -268,12 +263,11 @@ async def test_hart_start_from_off(dut):
     assert not r.traces[1] or r.traces[1][0]["pc"] == BASE
 
 
+@common.skip_when(lambda: mode() != "bypass", "isolation-bypass build only")
 @cocotb.test()
 async def test_poison_catches_missing_isolation(dut):
     """TEST_ISO_BYPASS: hart 1 is OFF from the reset and its outputs pass without isolation; the poison drives
     random requests into the crossbar and the run must fail (the runner expects the failure)"""
-    if mode() != "bypass":
-        return
     hart0 = COMMON + dirty(4) + sum_lines(4, 20)
     r = Run(dut, program(hart0, [asm.jal(0, 0)]), 0.0, 1)
     await r.run(lambda c: False, max_cycles=5000)

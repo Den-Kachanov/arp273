@@ -15,10 +15,10 @@
 
   <!-- redirect from WB (exceptions, MRET, FENCE.I) -->
   <path d="M 860 112 V 28 H 100 V 112" fill="none" stroke="#c0392b" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#r)"/>
-  <text x="480" y="22" text-anchor="middle" fill="#c0392b">WB redirect: exception → mtvec, MRET → mepc, FENCE.I → pc + 4 (flushes all younger)</text>
+  <text x="480" y="22" text-anchor="middle" fill="#c0392b">WB redirect: exception or interrupt → mtvec, MRET → mepc, FENCE.I → pc + 4 (flushes all younger)</text>
   <!-- redirect from EX (taken branch or jump) -->
   <path d="M 480 112 V 62 H 112 V 112" fill="none" stroke="#c0392b" stroke-width="1.8" marker-end="url(#r)"/>
-  <text x="300" y="56" text-anchor="middle" fill="#c0392b">EX redirect: misprediction, or taken branch / jump without BP (2 cycles)</text>
+  <text x="330" y="56" text-anchor="middle" fill="#c0392b">EX redirect: misprediction, or taken branch / jump without BP (2 cycles)</text>
 
   <!-- stages -->
   <g stroke="#333" stroke-width="1.5">
@@ -57,7 +57,7 @@
     <text x="865" y="156">load align</text>
     <text x="865" y="174">csr read/write</text>
     <text x="865" y="192">regfile write</text>
-    <text x="865" y="208">takes exceptions</text>
+    <text x="865" y="208">traps, interrupts, WFI</text>
   </g>
 
   <!-- stage-to-stage arrows -->
@@ -71,7 +71,7 @@
   <!-- forwarding -->
   <path d="M 675 222 V 262 H 500 V 224" fill="none" stroke="#1f7a3d" stroke-width="1.8" marker-end="url(#g)"/>
   <path d="M 865 222 V 286 H 470 V 224" fill="none" stroke="#1f7a3d" stroke-width="1.8" marker-end="url(#g)"/>
-  <text x="590" y="256" text-anchor="middle" fill="#1f7a3d">forward from MEM (not loads, not CSR reads)</text>
+  <text x="432" y="252" text-anchor="end" fill="#1f7a3d">forward from MEM (not loads, not CSR reads)</text>
   <text x="680" y="302" text-anchor="middle" fill="#1f7a3d">forward from WB (loads and CSR reads: 1 cycle wait)</text>
   <!-- regfile write back to ID -->
   <path d="M 900 222 V 310 H 295 V 224" fill="none" stroke="#555" stroke-width="1.4" stroke-dasharray="3 3" marker-end="url(#a)"/>
@@ -86,7 +86,7 @@
     <text x="105" y="378">instruction port</text>
     <text x="105" y="396" font-size="11">valid/ready, ≥1 cycle</text>
     <text x="770" y="378">data port</text>
-    <text x="770" y="396" font-size="11">request in MEM, response in WB (valid/ready, ≥1 cycle)</text>
+    <text x="770" y="396" font-size="11">load, store, AMO, LR/SC: MEM → WB, ≥1 cycle</text>
   </g>
   <g stroke="#333" stroke-width="1.4" marker-end="url(#a)">
     <line x1="80" y1="222" x2="80" y2="354"/>

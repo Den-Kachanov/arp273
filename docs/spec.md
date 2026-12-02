@@ -32,7 +32,7 @@ ISA string: `rv64ima_zicsr_zifencei` (`rv32ima_zicsr_zifencei` for XLEN = 32), m
 
 | Group | Instructions |
 |---|---|
-| RV64I | All (RV32I for XLEN = 32): LUI, AUIPC, JAL, JALR, 6 branches, 7 loads (LD and LWU RV64 only), 4 stores (SD RV64 only), OP-IMM, OP, OP-IMM-32 and OP-32 (RV64 only), FENCE (a no-op: one hart, no caches) |
+| RV64I | All (RV32I for XLEN = 32): LUI, AUIPC, JAL, JALR, 6 branches, 7 loads (LD and LWU RV64 only), 4 stores (SD RV64 only), OP-IMM, OP, OP-IMM-32 and OP-32 (RV64 only), FENCE (a no-op: a core has one data access in flight and each takes effect in the coherent L1D before the next starts, so accesses are already ordered; the uncached path is in order) |
 | M | All 13 (RV32: 8), iterative unit: see [Timing](#timing) |
 | A | LR, SC and the 9 AMOs, `.W` and `.D` (RV32: `.W`), executed by the memory side of the data port ([ADR 019](adr/019-soc-architecture.md)); `aq` and `rl` are accepted and need nothing (one data request at a time, in order) |
 | Zicsr | CSRRW, CSRRS, CSRRC, CSRRWI, CSRRSI, CSRRCI |
@@ -171,8 +171,9 @@ Two memory ports, one for instructions and one for data, with the same protocol
   `req_atop` (5 bits: `funct5` of the instruction, `riscv_pkg::amo_op_t`). An atomic is one request with
   `req_amo` = 1: `req_we` = 1 except for LR, `req_wstrb` gives the lanes of the access (LR included),
   `req_wdata` the operand in its lane. The memory side executes it and responds with the old word (LR,
-  AMOs) or, for SC, 0 (stored) or 1 (failed) in the lane. Today the simulation models do this; in the
-  SoC it is the L2.
+  AMOs) or, for SC, 0 (stored) or 1 (failed) in the lane. In the simulation of the core alone the models
+  do this; in the SoC the L1D does ([ADR 026](adr/026-atomics-in-the-l1d.md)): an AMO on a line it holds in M
+  locally, otherwise as a far atomic in the home; LR/SC always in the L1D.
 
 A synchronous BRAM (always ready, response in the next cycle) gives one access per cycle on each port.
 

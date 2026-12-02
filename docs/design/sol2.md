@@ -4,6 +4,8 @@ Sol 2 is the second generation of the in-order core (ADR 015): Sol 1 (`core_pipe
 with a faster multiplier and branch prediction, chosen by measurement. Each step gets its own ADR with
 the numbers before and after.
 
+![What changed from Sol 1 to Sol 2](../cores/sol/sol1-vs-sol2.svg)
+
 ## Goal and rule
 
 Energy efficiency and speed first, area second (author's goal). A step is accepted when the

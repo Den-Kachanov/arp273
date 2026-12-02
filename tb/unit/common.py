@@ -32,6 +32,19 @@ def xlen() -> int:
     return int(os.environ["XLEN"])
 
 
+def skip_when(condition, reason: str):
+    """
+    Decorator (above @cocotb.test()): skip the test in a build where condition() is true, so that it is reported
+    as skipped instead of passing without checking anything. condition() reads the build's environment (XLEN,
+    NA, ...), which exists only inside the simulator; when pytest imports the module to find the runners,
+    nothing is evaluated
+
+    Dependencies: cocotb.skipif (cocotb 2.1)
+    """
+    import cocotb
+    return cocotb.skipif(getattr(cocotb, "top", None) is not None and bool(condition()), reason=reason)
+
+
 def mask(width: int | None = None) -> int:
     """
     All-ones mask, 2**width - 1 (default width: XLEN)

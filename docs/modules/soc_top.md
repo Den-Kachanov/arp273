@@ -25,8 +25,10 @@ An agent has one LR/SC reservation across all banks ([l2_bank](l2_bank.md#reques
 **Clocks** ([ADR 028](../adr/028-clock-gating.md)): each hart's core runs on its own gated clock
 (`rtl/common/clk_gate.sv`). It stops from the cycle after the core reports `sleep_o` (a `WFI` waits in WB with
 nothing in flight) and opens again, in the same cycle, when an interrupt line enabled in the core's `mie`
-(`wake_en_o`) rises, or on reset: the core's own `mip` cannot see a line without a clock. The L1I and L1D stay on
-`clk_i`, so a sleeping hart's L1D answers snoops. `mcycle` counts the core's clock (it stands still while the
+(`wake_en_o`) rises, or on reset: the core's own `mip` cannot see a line without a clock. The interrupt lines
+must be synchronous to `clk_i` (an asynchronous source needs a synchronizer before `irq_meip_i`), because they
+open the gate combinationally. The L1I and L1D run on the domain's L1 clock, which the power controller stops
+only in RETENTION and OFF (after the L1D has left the directory), so a hart asleep in `WFI` still answers snoops. `mcycle` counts the core's clock (it stands still while the
 core sleeps); `mtime` does not stop. `GATE_WFI = 0` keeps every core on `clk_i`. The finer gates (one per group of
 flip-flops with a common enable) are not in the RTL: the ASIC and energy flows insert them from the enables.
 An idle L2 bank's clock stops too (`GATE_L2`, plan 6): a bank with nothing in flight and nothing to send

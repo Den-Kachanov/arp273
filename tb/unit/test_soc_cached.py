@@ -130,11 +130,10 @@ def regs(trace):
     return r
 
 
+@common.skip_when(lambda: nharts() != 1, "one hart only")
 @cocotb.test()
 async def test_program_through_caches(dut):
     """Stores, loads, an AMO, a UART store, and 40 lines written and read back through both cache levels"""
-    if nharts() != 1:
-        return
     x64 = common.xlen() == 64
     st, ld, w = (asm.sd, asm.ld, "d") if x64 else (asm.sw, asm.lw, "w")
     prog = [asm.auipc(30, 1)]                                    # x30 = BASE + DATA
@@ -170,13 +169,12 @@ async def test_program_through_caches(dut):
         assert l2[7] == r.reads and l2[8] == len(r.line_writes), f"L2 counters {l2}"
 
 
+@common.skip_when(lambda: nharts() != 1, "one hart only")
 @cocotb.test()
 async def test_store_hit_then_uncached_load(dut):
     """A store hit followed at once by an uncached load (mtime): the store is written at once (it used to wait in
     the store buffer, which then lived on outside M_LOOK where a snoop could read the line without it; the
     L1D's own check failed); the line keeps every store"""
-    if nharts() != 1:
-        return
     x64 = common.xlen() == 64
     st, ld = (asm.sd, asm.ld) if x64 else (asm.sw, asm.lw)
     prog = [asm.auipc(30, 1), asm.lui(23, 0x0200C)] + li(5, 0x55) + [st(5, 0, 30), ld(6, 0, 30)]
@@ -189,12 +187,11 @@ async def test_store_hit_then_uncached_load(dut):
     assert [g[10], g[11], g[12], g[13]] == [0x56, 0x57, 0x58, 0x59], [hex(g[k]) for k in (10, 11, 12, 13)]
 
 
+@common.skip_when(lambda: nharts() != 1, "one hart only")
 @cocotb.test()
 async def test_l2_ctrl_from_software(dut):
     """Software reads the L2 geometry and a counter at 0x0300_1000 and sets way masks: a zero mask of the
     L1D is ignored, the L1I's mask takes, and a one-way mask of the L1D makes lines of one set evict each other"""
-    if nharts() != 1:
-        return
     x64 = common.xlen() == 64
     ld, st = (asm.ld, asm.sd) if x64 else (asm.lw, asm.sw)
     prog = li(9, 0x0300_1400)                                   # the counters (misses at +8); masks at -0x400, geometry at +0x400
@@ -238,12 +235,11 @@ async def dma(dut, op, line, **kw):
     raise AssertionError(f"no grant for {op}")
 
 
+@common.skip_when(lambda: nharts() != 1, "one hart only")
 @cocotb.test()
 async def test_dma_port_from_software(dut):
     """A hart and the I/O-coherent port pass data both ways: the port's WriteOnce reaches a hart spinning on
     the line in its L1D, the hart's store (in its L1D, M) reaches the port's ReadOnce, an AMO of the port too"""
-    if nharts() != 1:
-        return
     la = (BASE + DATA) // LINE                                  # x30 = BASE + DATA: lines la, la + 1, la + 2
     prog = [asm.auipc(30, 1), asm.addi(13, 0, 0x55), asm.lw(11, 0, 30), asm.bne(11, 13, -4),
             asm.addi(5, 0, 0x77), asm.sw(5, LINE, 30),
@@ -272,11 +268,10 @@ async def test_dma_port_from_software(dut):
     assert g[15] == got["old"] + 5, f"the hart read {g[15]:#x} after the port's AMO on {got['old']:#x}"
 
 
+@common.skip_when(lambda: nharts() != 1, "one hart only")
 @cocotb.test()
 async def test_tohost_in_cache(dut):
     """The store to tohost stays in the L1D; the commit trace still shows it (the harness ends runs on that)"""
-    if nharts() != 1:
-        return
     x64 = common.xlen() == 64
     st = asm.sd if x64 else asm.sw
     prog = [asm.auipc(30, 2), asm.addi(5, 0, (7 << 1) | 1), st(5, 0, 30), asm.jal(0, 0)]
@@ -344,24 +339,22 @@ def wfi_program(mie_bit, timer):
     return prog + [asm.WFI, asm.addi(20, 0, 77), asm.EBREAK]
 
 
+@common.skip_when(lambda: nharts() != 1, "one hart only")
 @cocotb.test()
 async def test_wfi_gated_wakes_on_mtip(dut):
     """The core sleeps in WFI with its clock stopped (mcycle stands still while the run goes on) and wakes when
     its timer line rises: its mip cannot see the line without a clock, the gate outside opens on it"""
-    if nharts() != 1:
-        return
     r = Run(dut, wfi_program(7, timer=True), 0.0, 1)
     await r.run(lambda c: False)
     assert regs(r.trace).get(20) == 77, "the core did not wake"
     assert r.cycles - mcycle(dut, 0) > 200, f"the clock was not stopped: {r.cycles} cycles, mcycle {mcycle(dut, 0)}"
 
 
+@common.skip_when(lambda: nharts() != 1, "one hart only")
 @cocotb.test()
 async def test_wfi_gated_wakes_on_a_one_cycle_pulse(dut):
     """MEIP high for one cycle only: the core's gate opens for that edge, the core keeps the line it saw and its
     WFI completes once the gate opens again in the next cycle (it must not stay asleep with the interrupt seen)"""
-    if nharts() != 1:
-        return
 
     async def pulse():
         for _ in range(400):
@@ -378,11 +371,10 @@ async def test_wfi_gated_wakes_on_a_one_cycle_pulse(dut):
     assert r.cycles - mcycle(dut, 0) > 300, f"the clock was not stopped: {r.cycles} cycles, mcycle {mcycle(dut, 0)}"
 
 
+@common.skip_when(lambda: nharts() != 1, "one hart only")
 @cocotb.test()
 async def test_wfi_gated_wakes_on_meip(dut):
     """The same with the external interrupt line, raised by the test 400 cycles after the start"""
-    if nharts() != 1:
-        return
 
     async def raise_meip():
         for _ in range(400):
@@ -402,11 +394,10 @@ def snoops(dut, h):
     return (int(dut.perf_l1d_o.value) >> (320 * h)) & ((1 << 64) - 1)
 
 
+@common.skip_when(lambda: nharts() != 2, "two harts only")
 @cocotb.test()
 async def test_snoop_while_wfi(dut):
     """Hart 1 holds a line in M and sleeps in WFI; hart 0 reads it: hart 1's L1D answers without waking the core"""
-    if nharts() != 2:
-        return
     msie = 1 << 3
     # x7: flags (hart 1 ready at +0, woken at +4), x8: the line hart 1 writes; both away from x30's line
     hart1 = ([asm.addi(7, 30, LINE), asm.addi(8, 30, 2 * LINE)] + li(5, 0xABC) + [asm.sw(5, 0, 8)]

@@ -68,26 +68,26 @@ lint:
 struct:
 	@for top in core core_pipe; do for x in $(XLENS); do \
 	  echo "== struct XLEN=$$x $$top"; \
-	  yosys -q -p "read_verilog -sv -DXLEN=$$x $(PKG_SRC) $(CORE_SRC); hierarchy -check -top $$top; proc; select -assert-none */t:\$$dlatch */t:\$$adlatch %u clk_gate/* %d; flatten; \
+	  yosys -q -p "read_verilog -defer -sv -DXLEN=$$x $(PKG_SRC) $(CORE_SRC); hierarchy -check -top $$top; proc; select -assert-none */t:\$$dlatch */t:\$$adlatch %u clk_gate/* %d; flatten; \
 	    check -assert; select -assert-none t:\$$sr t:\$$dffsr t:\$$adff t:\$$aldff t:\$$adffe t:\$$dffsre" || exit 1; \
 	done; done
 	@for x in $(XLENS); do \
 	  echo "== struct XLEN=$$x l1i (4 sets x 4 ways)"; \
-	  yosys -q -p "read_verilog -sv -DXLEN=$$x -DSYNTHESIS $(PKG_SRC) $(SOC_SRC); chparam -set WAYS 4 -set BYTES 1024 l1i; hierarchy -check -top l1i; proc; select -assert-none */t:\$$dlatch */t:\$$adlatch %u clk_gate/* %d; flatten; \
+	  yosys -q -p "read_verilog -defer -sv -DXLEN=$$x -DSYNTHESIS $(PKG_SRC) $(SOC_SRC); chparam -set WAYS 4 -set BYTES 1024 l1i; hierarchy -check -top l1i; proc; select -assert-none */t:\$$dlatch */t:\$$adlatch %u clk_gate/* %d; flatten; \
 	    check -assert; select -assert-none t:\$$sr t:\$$dffsr t:\$$adff t:\$$aldff t:\$$adffe t:\$$dffsre" || exit 1; \
 	  echo "== struct XLEN=$$x l1d (4 sets x 4 ways)"; \
-	  yosys -q -p "read_verilog -sv -DXLEN=$$x $(PKG_SRC) $(SOC_SRC); chparam -set WAYS 4 -set BYTES 1024 l1d; hierarchy -check -top l1d; proc; select -assert-none */t:\$$dlatch */t:\$$adlatch %u clk_gate/* %d; flatten; \
+	  yosys -q -p "read_verilog -defer -sv -DXLEN=$$x $(PKG_SRC) $(SOC_SRC); chparam -set WAYS 4 -set BYTES 1024 l1d; hierarchy -check -top l1d; proc; select -assert-none */t:\$$dlatch */t:\$$adlatch %u clk_gate/* %d; flatten; \
 	    check -assert; select -assert-none t:\$$sr t:\$$dffsr t:\$$adff t:\$$aldff t:\$$adffe t:\$$dffsre" || exit 1; \
 	  echo "== struct XLEN=$$x l2_bank (2 sets x 4 ways)"; \
-	  yosys -q -p "read_verilog -sv -DXLEN=$$x $(PKG_SRC) $(SOC_SRC); chparam -set WAYS 4 -set BYTES 512 l2_bank; hierarchy -check -top l2_bank; proc; select -assert-none */t:\$$dlatch */t:\$$adlatch %u clk_gate/* %d; flatten; \
+	  yosys -q -p "read_verilog -defer -sv -DXLEN=$$x $(PKG_SRC) $(SOC_SRC); chparam -set WAYS 4 -set BYTES 512 l2_bank; hierarchy -check -top l2_bank; proc; select -assert-none */t:\$$dlatch */t:\$$adlatch %u clk_gate/* %d; flatten; \
 	    check -assert; select -assert-none t:\$$sr t:\$$dffsr t:\$$adff t:\$$aldff t:\$$adffe t:\$$dffsre" || exit 1; \
 	done
 	@for x in $(XLENS); do \
 	  echo "== struct XLEN=$$x soc_flat"; \
-	  yosys -q -p "read_verilog -sv -DXLEN=$$x -DSYNTHESIS $(PKG_SRC) $(CORE_SRC) $(SOC_SRC); hierarchy -check -top soc_flat; proc; select -assert-none */t:\$$dlatch */t:\$$adlatch %u clk_gate/* %d; flatten; \
+	  yosys -q -p "read_verilog -defer -sv -DXLEN=$$x -DSYNTHESIS $(PKG_SRC) $(CORE_SRC) $(SOC_SRC); hierarchy -check -top soc_flat; proc; select -assert-none */t:\$$dlatch */t:\$$adlatch %u clk_gate/* %d; flatten; \
 	    check -assert; select -assert-none t:\$$sr t:\$$dffsr t:\$$adff t:\$$aldff t:\$$adffe t:\$$dffsre" || exit 1; \
 	  echo "== struct XLEN=$$x soc_top (small caches)"; \
-	  yosys -q -p "read_verilog -sv -DXLEN=$$x -DSYNTHESIS $(PKG_SRC) $(CORE_SRC) $(SOC_SRC); chparam -set L1I_BYTES 1024 -set L1D_BYTES 1024 -set L2_BYTES 2048 -set L2_WAYS 4 soc_top; hierarchy -check -top soc_top; proc; select -assert-none */t:\$$dlatch */t:\$$adlatch %u clk_gate/* %d; flatten; \
+	  yosys -q -p "read_verilog -defer -sv -DXLEN=$$x -DSYNTHESIS $(PKG_SRC) $(CORE_SRC) $(SOC_SRC); chparam -set L1I_BYTES 1024 -set L1D_BYTES 1024 -set L2_BYTES 2048 -set L2_WAYS 4 soc_top; hierarchy -check -top soc_top; proc; select -assert-none */t:\$$dlatch */t:\$$adlatch %u clk_gate/* %d; flatten; \
 	    check -assert; select -assert-none t:\$$sr t:\$$dffsr t:\$$adff t:\$$aldff t:\$$adffe t:\$$dffsre" || exit 1; \
 	done
 	@echo "struct: OK"
@@ -110,7 +110,7 @@ synth:
 	    *) par="" ;; \
 	  esac; \
 	  echo "== synth $$top$${par:+ (small caches)}"; \
-	  yosys -q -p "read_verilog -sv -DXLEN=64 $(PKG_SRC) $(MOD_SRC); $$par synth -top $$top; stat" || exit 1; \
+	  yosys -q -p "read_verilog -defer -sv -DXLEN=64 $(PKG_SRC) $(MOD_SRC); $$par synth -top $$top; stat" || exit 1; \
 	done
 
 # Software and simulation (RV64I: one ELF runs on Spike and on the core)

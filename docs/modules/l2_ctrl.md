@@ -3,6 +3,8 @@
 Registers of the shared L2 on the uncached path; `soc_top` maps them at `0x0300_1000`–`0x0300_1FFF`
 (plan 4.3, [design](../design/caches-power.md) "Counters"). Every register is 64 bits.
 
+![The L2 control block](../img/l2_ctrl.svg)
+
 | Offset | Register | Access |
 |---|---|---|
 | `0x000 + 8·a` | Way mask of agent `a`: the L2 ways its misses may allocate in. Reset: all ways. Bits above `WAYS` read 0 | read/write |

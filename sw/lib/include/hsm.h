@@ -91,8 +91,8 @@ long hsm_suspend_ctx(void);
    of plan 6 (scripts/power_states.py, docs/results/power-states.json, sky130 tt_025C_1v80, a full dirty L1D:
    the conservative case; ADR 029): RETENTION beats CLOCK_GATED from HSM_BREAK_EVEN_RET idle cycles, OFF beats
    RETENTION from HSM_BREAK_EVEN_OFF. The entry, exit and refill costs are inside them */
-#define HSM_BREAK_EVEN_RET 9054ul         /* 2026-12-01, tt_025C_1v80; tt_100C_1v80: 8 166 */
-#define HSM_BREAK_EVEN_OFF 11450000ul     /* 2026-12-01, tt_025C_1v80; tt_100C_1v80: 36 530 */
+#define HSM_BREAK_EVEN_RET 9054ul         /* 2026-12-01, tt_025C_1v80; tt_100C_1v80: 8 168 */
+#define HSM_BREAK_EVEN_OFF 11950000ul     /* 2026-12-01, fc8ff5e, tt_025C_1v80; tt_100C_1v80: 38 116 */
 unsigned long hsm_idle(unsigned long cycles);
 
 #endif

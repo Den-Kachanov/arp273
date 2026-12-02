@@ -9,6 +9,28 @@ on:
 permissions: {}
 
 jobs:
+  secrets:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: 8.30.0
+      GITLEAKS_SHA256: 79a3ab579b53f71efd634f3aaf7e04a0fa0cf206b7ed434638d1547a2470a66e
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # the same version as the pre-commit hook, checked against the release checksum
+      - name: Secrets in the whole history (gitleaks)
+        run: |
+          curl -sSL -o gl.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gl.tgz" | sha256sum -c -
+          tar xzf gl.tgz gitleaks
+          ./gitleaks git --redact --no-banner .
+
   check:
     runs-on: ubuntu-24.04
     permissions:
@@ -21,9 +43,11 @@ jobs:
 
       # Verilator and Yosys from apt are older than the ones the project is written against.
       # The token avoids the anonymous GitHub API limit, shared by everyone on the runner's IP
+      # a fixed build: a newer Yosys can reject what this one accepts (2026-11-30: Yosys 0.71+140, Verilator 5.055)
       - uses: YosysHQ/setup-oss-cad-suite@aefa8397bbf8fc6670a0a62af9805a89738f3cde # v3
         with:
           github-token: ${{ github.token }}
+          version: "2026-11-30"
 
       - uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38 # v5.4.0
         with:
@@ -39,6 +63,9 @@ jobs:
       - name: SPDX headers
         run: python3 scripts/check_spdx.py
 
+      - name: Every mutant still applies to its RTL
+        run: python3 scripts/check_mutants.py
+
       - name: Python lint
         run: .venv/bin/ruff check scripts tb
 
@@ -48,11 +75,53 @@ jobs:
       - name: Structural rules for a chip flow (no latches, async resets, loops)
         run: make struct
 
-      - name: Unit tests
-        run: make unit
-
       - name: Synthesis smoke test
         run: make synth
+
+  # the unit tests take about 30 minutes in one process (measured 2026-12-01 with this tool build), so they run
+  # in three jobs side by side: the coherence tester, the SoC-level tests, everything else
+  unit:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - name: coherence
+            tests: tb/unit/test_coherence.py
+          - name: soc
+            tests: tb/unit/test_io_port.py tb/unit/test_pmu_soc.py tb/unit/test_soc_cached.py
+          - name: modules
+            tests: >-
+              tb/unit --ignore=tb/unit/test_coherence.py --ignore=tb/unit/test_io_port.py
+              --ignore=tb/unit/test_pmu_soc.py --ignore=tb/unit/test_soc_cached.py
+    name: unit (${{ matrix.part.name }})
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      # a fixed build: a newer Yosys can reject what this one accepts (2026-11-30: Yosys 0.71+140, Verilator 5.055)
+      - uses: YosysHQ/setup-oss-cad-suite@aefa8397bbf8fc6670a0a62af9805a89738f3cde # v3
+        with:
+          github-token: ${{ github.token }}
+          version: "2026-11-30"
+
+      - uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38 # v5.4.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Python tools
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install -r requirements.txt
+
+      - name: Unit tests (${{ matrix.part.name }})
+        run: .venv/bin/python -m pytest -q --durations=10 ${{ matrix.part.tests }}
 
   spike-regress:
     runs-on: ubuntu-24.04
@@ -70,9 +139,11 @@ jobs:
           # riscv-tests and its env are git submodules (third_party/riscv-tests)
           submodules: recursive
 
+      # a fixed build: a newer Yosys can reject what this one accepts (2026-11-30: Yosys 0.71+140, Verilator 5.055)
       - uses: YosysHQ/setup-oss-cad-suite@aefa8397bbf8fc6670a0a62af9805a89738f3cde # v3
         with:
           github-token: ${{ github.token }}
+          version: "2026-11-30"
 
       - uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38 # v5.4.0
         with:

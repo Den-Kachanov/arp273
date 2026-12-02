@@ -57,11 +57,10 @@ async def test_word_atomics(dut):
     assert trap_pc == BASE + 4 * (len(prog) - 1)
 
 
+@common.skip_when(lambda: common.xlen() != 64, "RV64 only")
 @cocotb.test()
 async def test_word_atomic_in_the_upper_lane(dut):
     """A .W atomic on the upper half of a 64-bit word touches only that half (RV64)"""
-    if common.xlen() != 64:
-        return
     prog = [
         asm.auipc(1, 1),
         asm.addi(2, 0, -1),
@@ -78,11 +77,10 @@ async def test_word_atomic_in_the_upper_lane(dut):
     assert r[7] == 0x00000000FFFFFFFF, "the lower half must stay"
 
 
+@common.skip_when(lambda: common.xlen() != 64, "RV64 only")
 @cocotb.test()
 async def test_double_atomics(dut):
     """.D operations on 64-bit values; .D is illegal at XLEN = 32 (checked in test_decoder)"""
-    if common.xlen() != 64:
-        return
     prog = [
         asm.auipc(1, 1),
         asm.addi(2, 0, -1),

@@ -1,7 +1,8 @@
 # Modules: connections and area
 
 The contract of the core (ISA, CSRs, ports, timing) is in [spec.md](../spec.md); how it is verified, in
-[verification.md](../verification.md). This page shows how the modules fit together and what they cost.
+[verification.md](../verification.md). This page shows how the modules of the core fit together and what they cost; the SoC around the cores
+(caches, coherence, power) is in [soc_top.md](soc_top.md), with a page per block ([index](../README.md#modules)).
 
 ## How the modules connect
 
@@ -22,14 +23,14 @@ Where each module sits in the pipeline:
 | IF | — | fetch address, 2-entry fetch queue, drop of stale responses, redirect select |
 | ID | `decoder`, `imm_gen`, `regfile` (read ports, write-through) | `imm + 4` for the jump-target adder, which registers are read |
 | EX | `alu`, `branch_unit`, `muldiv` | forwarding muxes, operand wait (load and CSR use), jump target and target + 4, exception cause and `mtval` |
-| MEM | `lsu` (instance `u_lsu_mem`: strobes, store data, misaligned check) | data request |
-| WB | `lsu` (instance `u_lsu_wb`: load alignment and extension), `csr`, `regfile` (write port) | write-back select, exception entry, MRET and FENCE.I redirect |
+| MEM | `lsu` (instance `u_lsu_mem`: strobes, store data, misaligned check) | data request (load, store, AMO, LR/SC: `amo` and `atop` with the request) |
+| WB | `lsu` (instance `u_lsu_wb`: load alignment and extension), `csr`, `regfile` (write port) | write-back select, exception and interrupt entry (an interrupt replaces the instruction in WB), MRET and FENCE.I redirect, WFI wait (`sleep_o` stops the core's clock in the SoC) |
 | all | `perf_counters` | commit trace (debug build only) |
 
 Main connections:
 - **`decoder`** turns the instruction into the control fields that travel down the pipeline: ALU operation,
-  operand selects, write-back select, `reg_we`, `mem_re`, `mem_we`, `branch`, `jal`, `jalr`, `muldiv`, `csr`,
-  `ecall`, `ebreak`, `mret`, `fence_i`, `illegal`.
+  operand selects, write-back select, `reg_we`, `mem_re`, `mem_we`, `amo`, `branch`, `jal`, `jalr`, `muldiv`,
+  `csr`, `ecall`, `ebreak`, `mret`, `wfi`, `fence_i`, `illegal`.
 - **`imm_gen`** builds the immediate from the instruction and `imm_sel`. For an illegal or CSR instruction,
   ID passes the instruction bits instead: they become `mtval`, the CSR address and the 5-bit immediate.
 - **`regfile`** is read in ID and written in WB. Write-through means a value written in WB is read in the
@@ -43,7 +44,8 @@ Main connections:
 - **`lsu`** is used twice: in MEM for the store side, in WB for the load side, because the load data arrives
   with the response in WB.
 - **`csr`** is read and written by the instruction committing in WB. It also takes the exception (`mepc`,
-  `mcause`, `mtval`, `MIE`/`MPIE`) and gives the redirect targets `mtvec` and `mepc`.
+  `mcause`, `mtval`, `MIE`/`MPIE`) and gives the redirect targets `mtvec` and `mepc`. The interrupt lines
+  (MSIP, MTIP, MEIP) are registered into `mip`; `mie` selects which can be taken or wake a WFI.
 - **`perf_counters`** counts cycles, retired instructions, stalls and flushes. `mcycle` and `minstret` read
   the first two.
 
@@ -64,29 +66,28 @@ come in two kinds:
 
 ## Area
 
-Chart: [img/units-area.svg](../img/units-area.svg). Measured 2026-11-26, Yosys 0.66, `make area`
-(`scripts/area.py --xc7`), one run for all numbers, no commit hash: an estimate. These are area figures,
-not Fmax and not power.
+Chart: [img/units-area.svg](../img/units-area.svg). Measured 2026-12-01 on commit `fc8ff5e`, Yosys 0.66, `make area`
+(`scripts/area.py --xc7`), one run for all numbers: an estimate. These are area figures, not Fmax and not
+power.
 
-**Generic synthesis:** `synth` and `abc -lut 6`, each module on its own, then each core flat.
+**Generic synthesis:** `synth` and `abc -lut 6`, each module on its own, then each core flat (Sol 2: `MUL_BITS` = 4,
+branch prediction off, debug build).
 
 | Module | LUT6 / flip-flops, XLEN = 64 | LUT6 / flip-flops, XLEN = 32 | Cells, XLEN = 64 |
 |---|---|---|---|
-| `regfile` | 1644 / 1984 | 839 / 992 | 7356 |
-| `muldiv` | 947 / 211 | 445 / 113 | 2650 |
-| `csr` | 746 / 323 | 415 / 163 | 1697 |
+| `regfile` | 1636 / 1984 | 857 / 992 | 9219 |
+| `muldiv` | 947 / 211 | 445 / 113 | 2686 |
+| `csr` | 669 / 326 | 593 / 166 | 1728 |
 | `alu` | 703 / 0 | 288 / 0 | 1855 |
-| `perf_counters` | 308 / 256 | 308 / 256 | 763 |
+| `perf_counters` | 349 / 256 | 349 / 256 | 892 |
 | `lsu` | 305 / 0 | 93 / 0 | 542 |
 | `branch_unit` | 87 / 0 | 41 / 0 | 361 |
-| `decoder` | 74 / 0 | 63 / 0 | 179 |
+| `decoder` | 77 / 0 | 75 / 0 | 198 |
 | `imm_gen` | 32 / 0 | 32 / 0 | 69 |
-| Sum of the modules (LUT6) | 4846 | 2524 | |
-| **`core_pipe`** (flat) | **5920 / 4000** | **3400 / 2296** | 24255 |
-| `core_pipe`, release build (`DEBUG = 0`)¹ | 5907 / 3741 | | |
-| `core`, single-cycle reference (flat) | 4565 / 2515 | 2309 / 1393 | 16585 |
-
-¹ From a separate run (`make area RELEASE=1`), 2026-11-25 ([ADR 014](../adr/014-csr-and-exceptions.md)).
+| Sum of the modules (LUT6) | 4805 | 2773 | |
+| **`core_pipe`** (flat) | **6866 / 4007** | **3765 / 2303** | 26041 |
+| `core`, single-cycle reference (flat) | 4581 / 2515 | 2319 / 1393 | 16405 |
+| `bpred` (not in the core by default, [ADR 018](../adr/018-branch-prediction.md)) | 587 / 771 | 549 / 771 | 3232 |
 
 **Xilinx 7** (`synth_xilinx -family xc7 -abc9`, with the Arty A7 as a candidate board). LUTRAM counts LUTs
 used as distributed RAM. The delay is the latest arrival time from `sta` with cell delays only, **without
@@ -94,41 +95,40 @@ routing and without memory access time**. It compares designs; it is not Fmax.
 
 | Module | XLEN = 64: LUT / LUTRAM / CARRY4 / ps | XLEN = 32: LUT / LUTRAM / CARRY4 / ps |
 |---|---|---|
-| `csr` | 832 / 0 / 0 / 1817 | 460 / 0 / 0 / 1882 |
-| `muldiv` | 759 / 0 / 67 / 3885 | 338 / 0 / 35 / 2973 |
+| `csr` | 1116 / 0 / 0 / 1872 | 661 / 0 / 0 / 1818 |
+| `muldiv` | 736 / 0 / 67 / 3885 | 324 / 0 / 35 / 2973 |
 | `alu` | 603 / 0 / 17 / 3539 | 276 / 0 / 9 / 2481 |
 | `lsu` | 338 / 0 / 0 / 1276 | 96 / 0 / 0 / 1038 |
 | `regfile` | 141 / 88 / 0 / 1038 | 77 / 48 / 0 / 1038 |
-| `decoder` | 90 / 0 / 0 / 1745 | 76 / 0 / 0 / 1522 |
-| `branch_unit` | 57 / 0 / 12 / 2272 | 28 / 0 / 6 / 2004 |
+| `decoder` | 95 / 0 / 0 / 1745 | 86 / 0 / 0 / 1680 |
+| `branch_unit` | 57 / 0 / 12 / 2272 | 33 / 0 / 6 / 2004 |
 | `imm_gen` | 32 / 0 / 0 / 642 | 32 / 0 / 0 / 642 |
-| `perf_counters` | 3 / 0 / 64 / 2964 | 3 / 0 / 64 / 2964 |
-| **`core_pipe`** | **4399 / 88 / 216 / 7303** | **2241 / 48 / 143 / 6730** |
-| `core` (reference) | 2351 / 88 / 176 / 6953 | 1099 / 48 / 122 / 6006 |
+| `perf_counters` | 130 / 0 / 64 / 3091 | 130 / 0 / 64 / 3091 |
+| **`core_pipe`** | **5087 / 88 / 295 / 6155** | **2684 / 48 / 191 / 5256** |
+| `core` (reference) | 2601 / 88 / 176 / 5191 | 1099 / 48 / 122 / 4314 |
 
 How to read this:
-- **The pipeline itself.** The flat `core_pipe` (5920 LUT6) is larger than the sum of its modules (4846)
-  by the logic in `core_pipe.sv`: about 1200 pipeline flip-flops with their enables (4000 in total minus
-  2774 inside the modules), the forwarding muxes,
-  the fetch queue, and the target + 4 and pc + 4 adders. Synthesis also optimizes across module boundaries
-  in the flat run, so the difference is not exact.
+- **The pipeline itself.** The flat `core_pipe` (6866 LUT6) is larger than the sum of its modules (4805)
+  by the logic in `core_pipe.sv`: about 1230 pipeline flip-flops with their enables (4007 in total
+  minus 2777 inside the modules), the forwarding muxes, the fetch queue, the interrupt and WFI logic, and the
+  target + 4 and pc + 4 adders. Synthesis also optimizes across module boundaries in the flat run, so the
+  difference is not exact.
 - **Only numbers from the same run can be compared.** ABC is heuristic: the same module has moved by a few
-  percent between runs without any change (`branch_unit` 79 and 87 LUT6, `alu` 700 and 703).
-- **`regfile` on xc7 is about 7 times smaller** (141 + 88 = 229 LUTs against 1644 LUT6) than in generic
-  synthesis. There it maps to distributed RAM (22 × RAM32M = 88 LUTs) instead of 31 × XLEN flip-flops
-  (ADR 005). Generic synthesis greatly overstates its area.
-- **`csr`** is mostly its read mux over 20 addresses and five `XLEN`-bit registers (`mtvec`, `mscratch`,
-  `mepc`, `mcause`, `mtval`). Its LUTs are larger on xc7 than in generic synthesis: the wide mux does not
-  map well to LUT6 and MUXF.
+  percent between runs without any change.
+- **`regfile` on xc7 is about 7 times smaller** (141 + 88 LUTs against 1636 LUT6) than
+  in generic synthesis. There it maps to distributed RAM instead of 31 × XLEN flip-flops (ADR 005). Generic
+  synthesis greatly overstates its area.
+- **`csr`** is mostly its read mux and its `XLEN`-bit registers (`mtvec`, `mscratch`, `mepc`, `mcause`, `mtval`,
+  `mie`, `mip`). Its LUTs are larger on xc7 than in generic synthesis: the wide mux does not map well to LUT6
+  and MUXF.
 - **Carry chains on xc7.** The counters and the adders go almost entirely into CARRY4, so they need almost
   no LUTs.
 - **`muldiv`** has the longest path of the modules on its own (3885 ps). A combinational 64 × 64 `a * b`
   would take 9117 LUT6 without DSPs ([ADR 009](../adr/009-muldiv-iterative.md)).
-- **The core delays are not clock periods.**
-  - The single-cycle core's 6953 ps leaves out two memory reads in series.
-  - The pipeline's 7303 ps is the debug build: it runs through the debug stall counter. In the release build
-    the core delay is 5484 ps ([ADR 013](../adr/013-pipeline-and-memory-interface.md), ADR 014).
-  - Fmax needs place-and-route on the board.
+- **The core delays are not clock periods.** The single-cycle core's 5191 ps leaves out two memory reads
+  in series; the pipeline's 6155 ps has no routing. The only timing with routing is the sky130 layout of the
+  core (OpenLane run r5: 54.8 MHz at the typical corner, 37.4 MHz at the worst;
+  [process nodes](../design/process-nodes.md)).
 - `perf_counters` and `imm_gen` do not depend on XLEN: the counters are always 64 bits, and the upper bits of
   an immediate only copy the sign.
 - "Cells" are Yosys generic logic cells before LUT mapping; the LUT6 count is closer to a real FPGA.
@@ -145,18 +145,21 @@ die:
 
 The output goes to `build/floorplan/`; the committed picture is in [diagrams.md](../diagrams.md).
 
-Estimate of 2026-11-25 for `core_pipe`, XLEN = 64: a die of about 0.34 mm² (561 × 602 µm), of which:
+Estimate of 2026-12-01 (commit `fc8ff5e`, `make docs-img`) for `core_pipe`, XLEN = 64: a die of about 0.38 mm²
+(618 × 618 µm), blocks 0.354 mm², of which:
 
 | Block | Area, µm² | Share of the blocks |
 |---|---|---|
-| `regfile` | 133,618 | 41 % |
-| glue (`core_pipe.sv` itself) | 85,910 | 27 % |
-| `muldiv` | 33,096 | 10 % |
-| `csr` | 22,883 | 7 % |
-| `alu` | 17,877 | 6 % |
-| `perf_counters` | 12,584 | 4 % |
-| `lsu` (two instances) | 12,310 | 4 % |
-| `branch_unit`, `decoder`, `imm_gen` | 4,637 | 1 % |
+| `regfile` | 137,898 | 39 % |
+| glue (`core_pipe.sv` itself) | 86,954 | 25 % |
+| `muldiv` | 57,710 | 16 % |
+| `csr` | 22,109 | 6 % |
+| `alu` | 17,738 | 5 % |
+| `perf_counters` | 15,619 | 4 % |
+| `lsu` (two instances) | 11,624 | 3 % |
+| `branch_unit`, `decoder`, `imm_gen` | 4,712 | 1 % |
+
+The layout of the same core on sky130 (OpenLane run r5) has 0.334 mm² of cells, close to this estimate.
 
 It is an order-of-magnitude estimate, not a layout: no routing, no timing. The register file is counted as
 flip-flops, where a chip would use a memory macro of a fraction of that area.

@@ -51,6 +51,10 @@ old reservation).
 acknowledged), so it is in no sharer vector and owns nothing. In simulation it is an error if an offline agent is
 snooped, sends anything but `Online`, or still appears in the directory when its `Offline` is acknowledged.
 
+**Responses**: the bank always takes a response (`rsp_ready_o` = 1) and matches it to the transaction that waits
+for that agent on that line. In simulation a response that matches none is an error, so a protocol bug at an
+agent cannot be dropped without a trace.
+
 **Idle** (plan 6): `idle_o` is set when no transaction is in flight and no grant waits. Everything else the bank
 can have in progress (a snoop to send, a memory request or answer, a fill, the controller's second cycle, a
 reservation drop) belongs to a valid transaction or comes with a grant; a simulation check holds this. An edge

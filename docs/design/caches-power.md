@@ -4,6 +4,7 @@ This is the design of the memory hierarchy of the SoC (step 4 of stage 2, ADR 01
 management, written together because each shapes the other: a core that sleeps must still answer the
 directory, or leave it first. Decisions: [ADR 022](../adr/022-cache-hierarchy-and-coherence.md) (caches and
 coherence) and [ADR 023](../adr/023-power-management.md) (power). This document is what a builder plans from.
+What is built of it today, in one picture with the parts not built yet hatched: [img/system.svg](../img/system.svg).
 
 ## Intent
 
